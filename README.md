@@ -1,37 +1,149 @@
-# alchemist-arsenal
+# 炼金术士的军火库（Alchemist's Arsenal）
 
-#### 介绍
-一款自用的物品收纳飞牛应用
+一款支持多用户、多军火库（工作空间）分享的物品管理应用。既可以作为飞牛 fnOS 应用安装，也可以作为标准 B/S 平台通过 Docker 部署。
 
-#### 软件架构
-软件架构说明
+- 应用版本：`0.1.0-0`
+- 代码项目名：`alchemist-arsenal`
+- 当前状态：位置、标签、物品三大模块为占位页，权限与军火库管理已实现
 
+## 功能特性
 
-#### 安装教程
+- 多用户：飞牛模式下关联飞牛系统用户；B/S 模式下使用内建账号体系
+- 多军火库：用户登录后若没有自己的军火库，自动创建“我的军火库”；支持创建与切换
+- 分享与权限：军火库支持全局角色与用户角色，取两者较高者；角色由高到低为超级管理员、所有者、管理员、成员、不可见
+- 所有者管理：名称、描述、权限设置仅所有者及以上可修改；支持转让，转让后原所有者降为管理员
+- 超级管理员模式：绑定用户名 `admin`，默认关闭，仅内存生效，服务重启后自动关闭
+- 国际化：首期仅简体中文，语言包可扩展
+- 双存储：SQLite（默认）/ PostgreSQL；本地目录（默认）/ S3 兼容对象存储
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+## 技术栈
 
-#### 使用说明
+| 层 | 技术 |
+|---|---|
+| 后端 | Go、Gin、GORM、goose、minio-go、go-i18n |
+| 前端 | Vue 3、TypeScript、Vite、Element Plus、Pinia、Vue Router、vue-i18n |
+| 打包 | 前端静态资源 `go:embed` 进后端二进制；Docker 多阶段构建；`fnpack` 生成 `.fpk` |
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+## 目录结构
 
-#### 参与贡献
+```text
+alchemist-arsenal/
+├── cmd/server/              # 后端入口
+├── internal/                # 业务、认证、权限、存储、i18n、HTTP 层
+├── web/                     # Vue 前端
+├── deploy/
+│   ├── fnos/                # 飞牛应用包结构（manifest、config、cmd、ui、docker compose）
+│   └── bs/                  # 标准 B/S 部署 compose 与环境变量示例
+├── scripts/                 # WSL 构建、开发、打包脚本
+├── docs/                    # 设计方案、部署文档、接口文档
+├── Dockerfile
+└── VERSION                  # 唯一版本源
+```
 
-1.  Fork 本仓库
-2.  新建 Feat_xxx 分支
-3.  提交代码
-4.  新建 Pull Request
+## 快速开始（WSL）
 
+构建与打包在 WSL 中执行。`scripts/env.sh` 会优先使用 `/data/fnos/toolchains` 下的便携工具链，否则使用系统已安装的 Go/Node。
 
-#### 特技
+```bash
+# 在 WSL 中执行
+cd /mnt/d/workspace/workspace-fnos/alchemist-arsenal
+./scripts/build-wsl.sh
+```
 
-1.  使用 Readme\_XXX.md 来支持不同的语言，例如 Readme\_en.md, Readme\_zh.md
-2.  Gitee 官方博客 [blog.gitee.com](https://blog.gitee.com)
-3.  你可以 [https://gitee.com/explore](https://gitee.com/explore) 这个地址来了解 Gitee 上的优秀开源项目
-4.  [GVP](https://gitee.com/gvp) 全称是 Gitee 最有价值开源项目，是综合评定出的优秀开源项目
-5.  Gitee 官方提供的使用手册 [https://gitee.com/help](https://gitee.com/help)
-6.  Gitee 封面人物是一档用来展示 Gitee 会员风采的栏目 [https://gitee.com/gitee-stars/](https://gitee.com/gitee-stars/)
+产物：
+
+- 后端二进制：`bin/arsenal`
+- 前端静态资源：`internal/webui/dist/`（已嵌入二进制）
+
+本地开发：
+
+```bash
+./scripts/dev.sh
+# 前端 http://127.0.0.1:5173
+# 后端 http://127.0.0.1:8080
+```
+
+## 运行方式
+
+### 1. 标准 B/S 模式
+
+首次启动后访问应用，进入初始化页创建 `admin` 账号，随后可在“系统设置 → 账号管理”中创建其他本地账号。
+
+```bash
+docker compose -f deploy/bs/docker-compose.yaml up -d
+```
+
+镜像名称通过 `ARSENAL_IMAGE` 指定；配置项见 `deploy/bs/.env.example`。
+
+### 2. 飞牛应用模式
+
+1. 构建镜像并导出 tar：
+
+```bash
+./scripts/build-image.sh
+```
+
+2. 构建应用包：
+
+```bash
+./scripts/build-fpk.sh
+```
+
+3. 在飞牛设备上加载镜像并安装：
+
+```bash
+docker load -i alchemist-arsenal-0.1.0-0.tar
+appcenter-cli install-fpk alchemist-arsenal-0.1.0-0.fpk
+```
+
+应用通过飞牛统一网关访问，入口为 `/app/alchemist-arsenal`。网关会透传 `X-Trim-Userid`、`X-Trim-Username`、`X-Trim-Isadmin` 请求头，应用据此关联飞牛用户。
+
+> 镜像仓库地址暂未确定。当前 compose 使用本地镜像名 `alchemist-arsenal:0.1.0-0`，确认仓库后修改 `ARSENAL_IMAGE` 或 compose 默认值即可。
+
+## 配置项
+
+| 环境变量 | 默认值 | 说明 |
+|---|---|---|
+| `APP_MODE` | `standalone` | `standalone` 或 `fnos` |
+| `HTTP_ADDR` | `:8080` | B/S 模式监听地址 |
+| `APP_SOCKET` | `/run/arsenal/app.sock` | 飞牛模式 Unix Socket |
+| `DATA_DIR` | `/data` | 数据根目录 |
+| `DB_DRIVER` | `sqlite` | `sqlite` / `postgres` |
+| `DB_PATH` | `$DATA_DIR/db/arsenal.db` | SQLite 路径 |
+| `DB_DSN` | 空 | PostgreSQL 连接串 |
+| `OBJECT_STORE` | `local` | `local` / `s3` |
+| `OBJECT_LOCAL_DIR` | `$DATA_DIR/objects` | 本地对象目录 |
+| `S3_ENDPOINT` / `S3_REGION` / `S3_BUCKET` / `S3_ACCESS_KEY` / `S3_SECRET_KEY` / `S3_USE_SSL` | — | S3 配置 |
+| `SESSION_TTL` | `168h` | 本地会话有效期 |
+| `COOKIE_SECURE` | `false` | HTTPS 部署时建议开启 |
+| `LOG_LEVEL` / `LOG_FORMAT` | `info` / `json` | 日志配置 |
+| `I18N_DEFAULT` | `zh-CN` | 默认语言 |
+| `ARSENAL_CONFIG` | 空 | 可选 YAML 配置文件路径 |
+
+## 版本说明
+
+应用版本为 `0.1.0-0`，符合飞牛 `fnpack` 的 `x.y.z[-整数]` 格式。`VERSION`、`web/package.json` 与 `deploy/fnos/manifest` 保持一致，可用 `scripts/check-version.sh` 校验。
+
+## 测试
+
+```bash
+# WSL 中
+source scripts/env.sh
+go vet ./...
+go test ./...
+```
+
+测试覆盖权限计算、密码哈希，以及 B/S / 飞牛两种模式的接口集成流程（初始化、自动创建军火库、邀请、角色、转让、超管模式、CSRF）。
+
+## 安全说明
+
+- 飞牛模式下仅信任统一网关透传的 `X-Trim-*` 请求头，且服务只监听 Unix Socket
+- B/S 模式使用 Argon2id 密码哈希、HttpOnly 会话 Cookie 与 CSRF 双提交校验
+- 所有军火库接口均执行服务端权限校验；不可见资源统一返回 404
+- 日志不输出密码、令牌与密钥
+
+## 文档
+
+- [功能设计方案](docs/design.md)
+- [部署说明](docs/deployment.md)
+- [接口文档](docs/openapi.yaml)

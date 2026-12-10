@@ -1,0 +1,15 @@
+services:
+  alchemist-arsenal:
+    image: "${ARSENAL_IMAGE:-alchemist-arsenal:0.1.0-0}"
+    container_name: alchemist-arsenal
+    restart: unless-stopped
+    environment:
+      APP_MODE: fnos
+      APP_SOCKET: /run/arsenal/app.sock
+      DATA_DIR: /data
+      DB_DRIVER: sqlite
+      OBJECT_STORE: local
+      TZ: "${TRIM_SYS_TIMEZONE:-Asia/Shanghai}"
+    volumes:
+      - "${TRIM_APPDEST}:/run/arsenal"
+      - "${TRIM_PKGVAR}:/data"

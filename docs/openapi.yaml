@@ -1,0 +1,646 @@
+openapi: 3.0.3
+info:
+  title: 炼金术士的军火库 API
+  version: 0.1.0-0
+  description: |
+    应用同时支持两种运行形态：
+    - standalone：本地账号 + 会话 Cookie
+    - fnos：飞牛统一网关信任请求头（X-Trim-Userid / X-Trim-Username / X-Trim-Isadmin）
+
+    前缀为 `/api/v1`；飞牛模式下同样支持 `/app/alchemist-arsenal/api/v1`。
+servers:
+  - url: /api/v1
+    description: 默认前缀
+
+tags:
+  - name: system
+  - name: auth
+  - name: workspace
+  - name: admin
+
+paths:
+  /system/public-info:
+    get:
+      tags: [system]
+      summary: 公共运行信息
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicInfo'
+
+  /setup/admin:
+    post:
+      tags: [auth]
+      summary: 初始化 B/S 模式 admin 账号
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password:
+                  type: string
+                  minLength: 8
+                display_name:
+                  type: string
+      responses:
+        '200':
+          description: 初始化成功并建立会话
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '409':
+          $ref: '#/components/responses/Error'
+
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: 本地账号登录
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username:
+                  type: string
+                password:
+                  type: string
+      responses:
+        '200':
+          description: 登录成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: 退出登录（B/S）
+      responses:
+        '204':
+          description: 已退出
+        '401':
+          $ref: '#/components/responses/Error'
+
+  /auth/password:
+    post:
+      tags: [auth]
+      summary: 修改本人密码（B/S）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [old_password, new_password]
+              properties:
+                old_password:
+                  type: string
+                new_password:
+                  type: string
+                  minLength: 8
+      responses:
+        '204':
+          description: 修改成功
+        '400':
+          $ref: '#/components/responses/Error'
+
+  /me:
+    get:
+      tags: [auth]
+      summary: 当前用户信息（首次调用会确保个人军火库存在）
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          $ref: '#/components/responses/Error'
+
+  /system/super-admin-mode:
+    post:
+      tags: [system]
+      summary: 切换超级管理员模式（仅 admin 用户）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled:
+                  type: boolean
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  enabled:
+                    type: boolean
+        '403':
+          $ref: '#/components/responses/Error'
+
+  /workspaces:
+    get:
+      tags: [workspace]
+      summary: 当前用户可见的军火库列表
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Workspace'
+    post:
+      tags: [workspace]
+      summary: 创建军火库
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  maxLength: 128
+                description:
+                  type: string
+                  maxLength: 1024
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+        '400':
+          $ref: '#/components/responses/Error'
+
+  /workspaces/{id}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      tags: [workspace]
+      summary: 军火库详情
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+        '404':
+          $ref: '#/components/responses/Error'
+    patch:
+      tags: [workspace]
+      summary: 修改军火库属性（所有者及以上）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+                global_role:
+                  type: string
+                  enum: [admin, member, invisible]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+        '403':
+          $ref: '#/components/responses/Error'
+
+  /workspaces/{id}/transfer:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      tags: [workspace]
+      summary: 转让军火库（所有者及以上）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username]
+              properties:
+                username:
+                  type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+        '400':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+
+  /workspaces/{id}/members:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      tags: [workspace]
+      summary: 成员列表（可见用户）；待加入邀请仅所有者及以上可见
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MembersResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+    post:
+      tags: [workspace]
+      summary: 邀请/添加成员（所有者及以上）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, role]
+              properties:
+                username:
+                  type: string
+                role:
+                  type: string
+                  enum: [admin, member, invisible]
+      responses:
+        '204':
+          description: 已邀请/已添加
+        '400':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+
+  /workspaces/{id}/members/{userId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+    patch:
+      tags: [workspace]
+      summary: 修改成员角色（所有者及以上）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role:
+                  type: string
+                  enum: [admin, member, invisible]
+      responses:
+        '204':
+          description: 已更新
+        '400':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags: [workspace]
+      summary: 移除成员（所有者及以上）
+      responses:
+        '204':
+          description: 已移除
+        '400':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+
+  /admin/users:
+    get:
+      tags: [admin]
+      summary: 本地账号列表（仅 B/S 管理员）
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/User'
+        '403':
+          $ref: '#/components/responses/Error'
+    post:
+      tags: [admin]
+      summary: 创建本地账号（仅 B/S 管理员）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username:
+                  type: string
+                  pattern: '^[A-Za-z0-9._-]{3,64}$'
+                display_name:
+                  type: string
+                password:
+                  type: string
+                  minLength: 8
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '409':
+          $ref: '#/components/responses/Error'
+
+  /admin/users/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+    patch:
+      tags: [admin]
+      summary: 修改本地账号（仅 B/S 管理员）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                display_name:
+                  type: string
+                password:
+                  type: string
+                  minLength: 8
+                is_disabled:
+                  type: boolean
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/Error'
+
+  /healthz:
+    servers:
+      - url: /
+    get:
+      tags: [system]
+      summary: 健康检查（根路径，不在 /api/v1 下）
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  version:
+                    type: string
+
+components:
+  parameters:
+    WorkspaceId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: arsenal_session
+    gatewayHeaders:
+      type: apiKey
+      in: header
+      name: X-Trim-Userid
+      description: 飞牛统一网关透传的当前用户 UID（同时需要 X-Trim-Username）
+
+  security:
+    - cookieAuth: []
+    - gatewayHeaders: []
+
+  responses:
+    Error:
+      description: 错误响应
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            message_key:
+              type: string
+
+    PublicInfo:
+      type: object
+      properties:
+        version:
+          type: string
+        mode:
+          type: string
+          enum: [standalone, fnos]
+        auth_source:
+          type: string
+          enum: [local, fnos]
+        setup_required:
+          type: boolean
+        locales:
+          type: array
+          items:
+            type: string
+        default_locale:
+          type: string
+        storage:
+          type: object
+          properties:
+            database:
+              type: string
+            object_store:
+              type: string
+
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        auth_source:
+          type: string
+          enum: [local, fnos]
+        username:
+          type: string
+        display_name:
+          type: string
+        is_platform_admin:
+          type: boolean
+        is_disabled:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        last_login_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    Me:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        super_admin_mode:
+          type: boolean
+        can_toggle_super_admin:
+          type: boolean
+
+    Workspace:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        description:
+          type: string
+        owner_id:
+          type: integer
+          format: int64
+        owner_name:
+          type: string
+        global_role:
+          type: string
+          enum: [admin, member, invisible]
+        my_role:
+          type: string
+          enum: [super_admin, owner, admin, member, invisible]
+        can_manage:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    Member:
+      type: object
+      properties:
+        user_id:
+          type: integer
+          format: int64
+        username:
+          type: string
+        display_name:
+          type: string
+        role:
+          type: string
+          enum: [admin, member, invisible]
+        joined_at:
+          type: string
+          format: date-time
+
+    Invite:
+      type: object
+      properties:
+        username:
+          type: string
+        role:
+          type: string
+          enum: [admin, member, invisible]
+        created_at:
+          type: string
+          format: date-time
+
+    MembersResponse:
+      type: object
+      properties:
+        owner:
+          type: object
+          properties:
+            id:
+              type: integer
+              format: int64
+            username:
+              type: string
+            display_name:
+              type: string
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/Member'
+        invites:
+          type: array
+          items:
+            $ref: '#/components/schemas/Invite'

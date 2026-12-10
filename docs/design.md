@@ -1,0 +1,174 @@
+# 炼金术士的军火库 · 功能设计方案
+
+- 应用中文名：炼金术士的军火库
+- 应用英文名：Alchemist's Arsenal
+- 代码项目名：alchemist-arsenal
+- 应用版本：0.1.0-0
+- 文档状态：已确认
+
+## 一、总体方案
+
+同一份代码支持两种运行形态，通过 `APP_MODE` 切换：
+
+| 形态 | 说明 | 用户来源 | 访问方式 |
+|---|---|---|---|
+| `fnos` | 飞牛应用（`.fpk` + Docker） | 飞牛系统用户 | 飞牛统一网关 `/app/alchemist-arsenal` |
+| `standalone` | 标准 B/S 平台（Docker） | 内建账号体系 | 浏览器直连 8080 端口 |
+
+业务模型、权限模型与前端界面完全一致，仅认证与部署适配层不同。
+
+## 二、术语
+
+| 术语 | 说明 |
+|---|---|
+| 军火库 | 对外展示名，对应代码与接口中的 `workspace` |
+| 飞牛用户 | `auth_source=fnos`，按 `X-Trim-Userid` 识别 |
+| 本地用户 | `auth_source=local`，用户名 + 密码登录 |
+| 全局角色 | 军火库对所有用户的默认角色 |
+| 用户角色 | 针对单个用户单独配置的角色 |
+| 有效角色 | 全局角色与用户角色取较高者，再叠加所有者/超级管理员身份 |
+
+## 三、认证
+
+### 3.1 飞牛应用模式
+
+- 应用注册统一网关入口：`gatewayPrefix=/app/alchemist-arsenal`、`gatewaySocket=app.sock`
+- 后端仅监听 `${TRIM_APPDEST}/app.sock`
+- 网关校验 NAS 登录态后转发请求头：
+  - `X-Trim-Userid`：用户 UID（稳定标识）
+  - `X-Trim-Username`：用户名
+  - `X-Trim-Isadmin`：是否飞牛管理员
+- 用户首次访问自动建档，后续请求同步用户名与管理员标记
+- 缺失身份请求头返回 401
+- 无登录页、无密码、无登出
+
+### 3.2 标准 B/S 模式
+
+- 用户名 + 密码登录，Argon2id 哈希
+- 服务端会话表 + 不透明令牌 Cookie（HttpOnly、SameSite=Lax）
+- 首次启动初始化固定用户名为 `admin` 的管理员账号
+- 关闭自助注册，其他账号由 `admin` 在系统设置中创建
+- 支持修改本人密码、管理员重置密码、禁用账号
+- 状态变更接口校验 CSRF 双提交令牌
+- 登录失败限流：同一 IP 15 分钟内最多 5 次失败
+
+## 四、角色与权限
+
+| 角色 | 等级 | 说明 |
+|---|---|---|
+| 超级管理员 | 100 | 仅由超级管理员模式授予，拥有全部军火库全部权限 |
+| 所有者 | 80 | 每个军火库唯一，拥有本军火库全部权限 |
+| 管理员 | 60 | 可对军火库数据进行管理操作（模块待实现） |
+| 成员 | 40 | 只读访问军火库 |
+| 不可见 | 0 | 看不到该军火库 |
+
+有效角色计算：
+
+```text
+若处于超级管理员模式且用户为 admin  -> 超级管理员
+否则若用户 == 军火库所有者           -> 所有者
+否则 max(全局角色, 用户角色)          -> 有效角色
+无配置                               -> 不可见
+```
+
+- 全局角色与用户角色可配置值：管理员 / 成员 / 不可见
+- 有效角色 ≥ 成员才可见；不可见资源统一返回 404
+- 全局角色为管理员/成员时，所有用户可见该军火库；为不可见时，仅被单独授权的用户可见
+
+### 权限矩阵（v1）
+
+| 操作 | 不可见 | 成员 | 管理员 | 所有者 | 超级管理员 |
+|---|---|---|---|---|---|
+| 查看军火库/成员列表 | ✗ | ✓ | ✓ | ✓ | ✓ |
+| 修改名称、描述、权限设置 | ✗ | ✗ | ✗ | ✓ | ✓ |
+| 邀请/移除成员、修改成员角色 | ✗ | ✗ | ✗ | ✓ | ✓ |
+| 转让军火库 | ✗ | ✗ | ✗ | ✓ | ✓ |
+| 模块数据读取（未来） | ✗ | ✓ | ✓ | ✓ | ✓ |
+| 模块数据管理（未来） | ✗ | ✗ | ✓ | ✓ | ✓ |
+
+## 五、军火库
+
+1. **自动创建**：用户认证后若没有自己拥有的军火库，自动创建“我的军火库”，全局角色默认不可见。
+2. **列表与切换**：展示有效角色 ≥ 成员的军火库。
+3. **创建**：任意登录用户可创建，填写名称与描述。
+4. **属性**：名称、描述、所有者、全局角色、成员角色；仅所有者及以上可修改。
+5. **转让**：目标用户须有效角色 ≥ 成员；转让后原所有者降为管理员。
+6. **成员管理**：
+   - 飞牛模式：按用户名邀请，用户首次登录后绑定并加入；未登录用户显示为“待加入”
+   - B/S 模式：仅可邀请已存在账号
+   - 默认可选角色：管理员 / 成员 / 不可见
+7. v1 不提供删除军火库与主动退出。
+
+## 六、模块占位
+
+军火库下设位置管理、标签管理、物品管理三个入口，v1 仅展示“功能建设中”占位页，不建立后端表与接口，路由命名空间已预留。
+
+## 七、超级管理员模式
+
+- 绑定用户名 `admin`：飞牛模式需同时满足 `X-Trim-Username=admin` 且 `X-Trim-Isadmin=true`；B/S 模式为本地 `admin` 账号
+- 默认关闭，仅存进程内存，不做持久化
+- 服务/容器重启后自动关闭
+- 关闭后 `admin` 与其他用户完全一致
+
+## 八、国际化
+
+- 前端 `vue-i18n`，Element Plus 使用简体中文语言包
+- 后端 `go-i18n/v2`，错误响应包含 `code`、`message_key` 与本地化 `message`
+- 按 `Accept-Language` 协商，默认 `zh-CN`
+- 首期仅提供简体中文；新增语言只需增加语言文件
+
+## 九、数据模型
+
+| 表 | 关键字段 |
+|---|---|
+| `users` | id、auth_source、external_uid、username、display_name、password_hash、is_platform_admin、is_disabled、时间戳 |
+| `sessions` | id、user_id、token_hash、expires_at、last_seen_at、ip、user_agent |
+| `workspaces` | id、name、description、owner_id、global_role、时间戳 |
+| `workspace_members` | id、workspace_id、user_id、role，`(workspace_id,user_id)` 唯一 |
+| `workspace_invites` | id、workspace_id、username、role、invited_by_user |
+
+- `users` 上 `(auth_source, username)` 与 `(auth_source, external_uid)` 唯一
+- 超级管理员模式无数据库表
+
+## 十、接口概览
+
+前缀：`/api/v1`（飞牛模式同时支持 `/app/alchemist-arsenal/api/v1`）
+
+- 身份：`GET /me`、`POST /auth/login`、`POST /auth/logout`、`POST /auth/password`
+- 初始化：`GET /system/public-info`、`POST /setup/admin`
+- 系统：`POST /system/super-admin-mode`
+- 军火库：`GET/POST /workspaces`、`GET/PATCH /workspaces/{id}`、`POST /workspaces/{id}/transfer`
+- 成员：`GET/POST /workspaces/{id}/members`、`PATCH/DELETE /workspaces/{id}/members/{userId}`
+- 账号管理（仅 B/S）：`GET/POST /admin/users`、`PATCH /admin/users/{id}`
+- 健康检查：`GET /healthz`
+
+完整定义见 [openapi.yaml](openapi.yaml)。
+
+## 十一、部署
+
+### 标准 B/S
+
+- 单容器镜像，暴露 8080，挂载 `/data`
+- 默认 SQLite + 本地对象目录
+- 可通过环境变量切换 PostgreSQL 与 S3
+
+### 飞牛应用
+
+- 应用包包含 `manifest`、`config/privilege`、`config/resource`、`cmd/*`、`app/ui`、`app/docker/docker-compose.yaml`
+- `config/resource` 声明 `docker-project`
+- 容器挂载 `${TRIM_APPDEST}`（Socket 目录）与 `${TRIM_PKGVAR}`（数据目录）
+- 使用 `fnpack build --nosign` 本地打包
+
+## 十二、版本与镜像
+
+- 应用版本 `0.1.0-0`
+- `fnpack` 仅支持 `x.y.z[-整数]`，当前版本 `0.1.0-0` 直接兼容
+- 镜像仓库地址暂留空，确认后通过 `ARSENAL_IMAGE` 或 compose 默认值补充
+
+## 十三、后续扩展
+
+- 位置、标签、物品模块
+- 军火库删除与退出
+- 分享链接/二维码
+- 审计日志
+- PostgreSQL 多实例部署下的内存态超管模式改造

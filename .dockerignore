@@ -1,0 +1,14 @@
+.git
+.gitignore
+.idea
+.vscode
+web/node_modules
+web/dist
+internal/webui/dist
+bin
+dist
+data
+.data
+*.fpk
+*.tar
+*.log

@@ -1,0 +1,67 @@
+package apperr
+
+import (
+	"errors"
+	"net/http"
+)
+
+// Error 是带 HTTP 状态码与消息键的业务错误。
+type Error struct {
+	Status int
+	Code   string
+	Key    string
+}
+
+func (e *Error) Error() string { return e.Code }
+
+// New 创建业务错误。
+func New(status int, code, key string) *Error {
+	return &Error{Status: status, Code: code, Key: key}
+}
+
+// From 提取业务错误，未知错误返回内部错误。
+func From(err error) *Error {
+	var e *Error
+	if errors.As(err, &e) {
+		return e
+	}
+	return Internal
+}
+
+var (
+	Unauthorized            = New(http.StatusUnauthorized, "UNAUTHORIZED", "errors.unauthorized")
+	Forbidden               = New(http.StatusForbidden, "FORBIDDEN", "errors.forbidden")
+	NotFound                = New(http.StatusNotFound, "NOT_FOUND", "errors.not_found")
+	InvalidRequest          = New(http.StatusBadRequest, "INVALID_REQUEST", "errors.invalid_request")
+	Internal                = New(http.StatusInternalServerError, "INTERNAL", "errors.internal")
+	InvalidCredentials      = New(http.StatusUnauthorized, "INVALID_CREDENTIALS", "errors.invalid_credentials")
+	Disabled                = New(http.StatusForbidden, "DISABLED", "errors.disabled")
+	SetupRequired           = New(http.StatusConflict, "SETUP_REQUIRED", "errors.setup_required")
+	SetupCompleted          = New(http.StatusConflict, "SETUP_COMPLETED", "errors.setup_completed")
+	NotAdmin                = New(http.StatusForbidden, "NOT_ADMIN", "errors.not_admin")
+	SuperAdminForbidden     = New(http.StatusForbidden, "SUPER_ADMIN_FORBIDDEN", "errors.super_admin_forbidden")
+	UsernameExists          = New(http.StatusConflict, "USERNAME_EXISTS", "errors.username_exists")
+	UserNotFound            = New(http.StatusNotFound, "USER_NOT_FOUND", "errors.user_not_found")
+	UsernameInvalid         = New(http.StatusBadRequest, "USERNAME_INVALID", "errors.username_invalid")
+	UsernameRequired        = New(http.StatusBadRequest, "USERNAME_REQUIRED", "errors.username_required")
+	PasswordTooShort        = New(http.StatusBadRequest, "PASSWORD_TOO_SHORT", "errors.password_too_short")
+	OldPasswordIncorrect    = New(http.StatusBadRequest, "OLD_PASSWORD_INCORRECT", "errors.old_password_incorrect")
+	InvalidRole             = New(http.StatusBadRequest, "INVALID_ROLE", "errors.invalid_role")
+	RateLimited             = New(http.StatusTooManyRequests, "RATE_LIMITED", "errors.rate_limited")
+	CSRF                    = New(http.StatusForbidden, "CSRF", "errors.csrf")
+	OwnerCannotBeRemoved    = New(http.StatusBadRequest, "OWNER_CANNOT_BE_REMOVED", "errors.owner_cannot_be_removed")
+	OwnerCannotChangeRole   = New(http.StatusBadRequest, "OWNER_CANNOT_CHANGE_ROLE", "errors.owner_cannot_change_role")
+	CannotTransferToSelf    = New(http.StatusBadRequest, "CANNOT_TRANSFER_TO_SELF", "errors.cannot_transfer_to_self")
+	TargetNotMember         = New(http.StatusBadRequest, "TARGET_NOT_MEMBER", "errors.target_not_member")
+	MemberExists            = New(http.StatusConflict, "MEMBER_EXISTS", "errors.member_exists")
+	InviteExists            = New(http.StatusConflict, "INVITE_EXISTS", "errors.invite_exists")
+	OwnerRequired           = New(http.StatusForbidden, "OWNER_REQUIRED", "errors.owner_required")
+	StandaloneOnly          = New(http.StatusBadRequest, "STANDALONE_ONLY", "errors.standalone_only")
+	FnOSOnly                = New(http.StatusBadRequest, "FNOS_ONLY", "errors.fnos_only")
+	NameRequired            = New(http.StatusBadRequest, "NAME_REQUIRED", "errors.name_required")
+	NameTooLong             = New(http.StatusBadRequest, "NAME_TOO_LONG", "errors.name_too_long")
+	DescriptionTooLong      = New(http.StatusBadRequest, "DESCRIPTION_TOO_LONG", "errors.description_too_long")
+	AdminCannotDisable      = New(http.StatusBadRequest, "ADMIN_CANNOT_DISABLE", "errors.admin_cannot_disable")
+	AdminCannotRename       = New(http.StatusBadRequest, "ADMIN_CANNOT_RENAME", "errors.admin_cannot_rename")
+	InviteNotFound          = New(http.StatusNotFound, "INVITE_NOT_FOUND", "errors.invite_not_found")
+)
