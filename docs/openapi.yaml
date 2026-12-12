@@ -1205,6 +1205,13 @@ paths:
     get:
       tags: [item]
       summary: 物品类操作日志
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: page_size
+          in: query
+          schema: { type: integer, default: 20, maximum: 100 }
       responses:
         '200':
           description: OK
@@ -1456,6 +1463,13 @@ paths:
     get:
       tags: [item]
       summary: 物品操作日志
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: page_size
+          in: query
+          schema: { type: integer, default: 20, maximum: 100 }
       responses:
         '200':
           description: OK
@@ -2219,12 +2233,16 @@ components:
           type: string
           enum: [normal, deprecated]
         container:
-          $ref: '#/components/schemas/ContainerRef'
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/ContainerRef'
         outbound_status:
           type: string
           enum: [in_stock, out_stock]
         attached_to:
-          $ref: '#/components/schemas/ItemRef'
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/ItemRef'
         children_count:
           type: integer
           format: int64

@@ -17,14 +17,14 @@
 - 所有者管理：名称、描述、权限设置仅所有者及以上可修改；支持转让，转让后原所有者降为管理员
 - 超级管理员模式：绑定用户名 `admin`，默认关闭，仅内存生效，服务重启后自动关闭
 - 国际化：首期仅简体中文，语言包可扩展
-- 双存储：SQLite（默认）/ PostgreSQL；本地目录（默认）/ S3 兼容对象存储
+- 双存储：SQLite（默认）/ PostgreSQL；本地目录（默认）/ S3 兼容对象存储（已验证 RustFS）
 
 ## 技术栈
 
 | 层 | 技术 |
 |---|---|
 | 后端 | Go、Gin、GORM、goose、minio-go、go-i18n |
-| 前端 | Vue 3、TypeScript、Vite、Element Plus、Pinia、Vue Router、vue-i18n |
+| 前端 | Vue 3、TypeScript、Vite、Element Plus、Pinia、Vue Router、vue-i18n、md-editor-v3、markdown-it、DOMPurify |
 | 打包 | 前端静态资源 `go:embed` 进后端二进制；Docker 多阶段构建；`fnpack` 生成 `.fpk` |
 
 ## 目录结构
@@ -73,8 +73,12 @@ cd /mnt/d/workspace/workspace-fnos/alchemist-arsenal
 首次启动后访问应用，进入初始化页创建 `admin` 账号，随后可在“系统设置 → 账号管理”中创建其他本地账号。
 
 ```bash
-docker compose -f deploy/bs/docker-compose.yaml up -d
+cp deploy/bs/.env.example deploy/bs/.env
+# 按需修改 .env
+docker compose --env-file deploy/bs/.env -f deploy/bs/docker-compose.yaml up -d
 ```
+
+使用独立版 Compose 时，可将 `docker compose` 替换为 `docker-compose`。
 
 镜像名称通过 `ARSENAL_IMAGE` 指定；配置项见 `deploy/bs/.env.example`。
 
@@ -124,6 +128,7 @@ appcenter-cli install-fpk alchemist-arsenal-0.1.0-0.fpk
 | `LOG_LEVEL` / `LOG_FORMAT` | `info` / `json` | 日志配置 |
 | `I18N_DEFAULT` | `zh-CN` | 默认语言 |
 | `ARSENAL_CONFIG` | 空 | 可选 YAML 配置文件路径 |
+| `DEV_FNOS_HTTP_ADDR` | 空 | 仅开发用：飞牛模式下额外监听 TCP，便于本地调试 |
 
 ## 版本说明
 
@@ -145,6 +150,7 @@ go test ./...
 - 飞牛模式下仅信任统一网关透传的 `X-Trim-*` 请求头，且服务只监听 Unix Socket
 - B/S 模式使用 Argon2id 密码哈希、HttpOnly 会话 Cookie 与 CSRF 双提交校验
 - 所有军火库接口均执行服务端权限校验；不可见资源统一返回 404
+- 上传文件按类型与大小校验；Markdown 渲染禁用原生 HTML 并经 DOMPurify 清洗
 - 日志不输出密码、令牌与密钥
 
 ## 文档
@@ -152,3 +158,4 @@ go test ./...
 - [功能设计方案](docs/design.md)
 - [部署说明](docs/deployment.md)
 - [接口文档](docs/openapi.yaml)
+- [业务错误码](docs/api-errors.md)

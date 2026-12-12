@@ -6,7 +6,7 @@
 
 | 工具 | 建议版本 | 路径 |
 |---|---|---|
-| Go | 1.23+（go.mod 要求 1.26，会自动下载工具链） | `/data/fnos/toolchains/go` |
+| Go | 1.26（go.mod 要求） | `/data/fnos/toolchains/go` |
 | Node | 24.x | `/data/fnos/toolchains/node` |
 | fnpack | 1.3.4 | `/data/fnos/toolchains/fnpack` |
 
@@ -56,8 +56,10 @@ cd /mnt/d/workspace/workspace-fnos/alchemist-arsenal
 ```bash
 cp deploy/bs/.env.example deploy/bs/.env
 # 按需修改 .env
-docker compose -f deploy/bs/docker-compose.yaml up -d
+docker compose --env-file deploy/bs/.env -f deploy/bs/docker-compose.yaml up -d
 ```
+
+使用独立版 Compose 时，可将 `docker compose` 替换为 `docker-compose`。必须通过 `--env-file` 显式指定，或先 `cd deploy/bs` 再执行；否则 Compose 默认不会读取 `deploy/bs/.env`。
 
 ### 3. 初始化
 
@@ -203,6 +205,8 @@ rm -f /vol1/devel/alchemist-arsenal-0.1.0-0.tar
 
 ## 五、故障排查
 
+业务错误码与含义见 [业务错误码](api-errors.md)。
+
 | 现象 | 排查方向 |
 |---|---|
 | 飞牛应用显示服务不可用 | 容器状态、`docker logs alchemist-arsenal`、`app.sock` 是否存在 |
@@ -211,3 +215,6 @@ rm -f /vol1/devel/alchemist-arsenal-0.1.0-0.tar
 | 启动失败：S3 初始化 | 检查 `S3_*` 配置与 Bucket 是否存在 |
 | 启动失败：数据库连接 | 检查 `DB_DSN` 与网络连通性 |
 | 版本不一致 | 运行 `./scripts/check-version.sh` |
+| RustFS 桶初始化失败 | 查看 `arsenal-bucket-init` 日志；确认 `RUSTFS_ACCESS_KEY`、`RUSTFS_SECRET_KEY` 与应用配置一致；确认 RustFS 健康状态 |
+| RustFS 附件上传/读取失败 | 检查 `S3_ENDPOINT`、`S3_BUCKET`、凭据；确认 RustFS 容器与数据卷正常 |
+| RustFS 启动即退出 | 检查数据卷权限（容器以 uid 10001 运行）与 `RUSTFS_VOLUMES` 配置 |
