@@ -4,7 +4,7 @@
     :title="isEdit ? t('label.editType') : t('label.newType')"
     width="460px"
     top="6vh"
-    class="label-dialog"
+    class="arsenal-dialog"
     @update:model-value="$emit('update:modelValue', $event)"
   >
     <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="submit">

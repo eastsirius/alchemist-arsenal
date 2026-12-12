@@ -17,6 +17,7 @@ tags:
   - name: auth
   - name: workspace
   - name: label
+  - name: container
   - name: admin
 
 paths:
@@ -684,6 +685,252 @@ paths:
         '409':
           $ref: '#/components/responses/Error'
 
+  /system/container-icons:
+    get:
+      tags: [container]
+      summary: 货柜类型内置图标目录
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BuiltinContainerIcon'
+
+  /workspaces/{id}/container-types:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      tags: [container]
+      summary: 货柜类型列表
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ContainerType'
+    post:
+      tags: [container]
+      summary: 新建货柜类型（管理员及以上）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContainerTypeInput'
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContainerType'
+        '409':
+          $ref: '#/components/responses/Error'
+
+  /workspaces/{id}/container-types/{typeId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ContainerTypeId'
+    patch:
+      tags: [container]
+      summary: 修改货柜类型（管理员及以上）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContainerTypePatch'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContainerType'
+        '409':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags: [container]
+      summary: 删除空货柜类型（管理员及以上）；类型下仍有容器时返回 409
+      responses:
+        '204':
+          description: 已删除
+        '409':
+          $ref: '#/components/responses/Error'
+
+  /workspaces/{id}/containers:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      tags: [container]
+      summary: 容器树
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Container'
+    post:
+      tags: [container]
+      summary: 新建容器（管理员及以上）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContainerInput'
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Container'
+        '400':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+
+  /workspaces/{id}/containers/{containerId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ContainerId'
+    patch:
+      tags: [container]
+      summary: 修改容器名称、描述或类型（管理员及以上）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContainerPatch'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Container'
+        '409':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags: [container]
+      summary: 级联删除容器及其子树（管理员及以上）
+      responses:
+        '204':
+          description: 已删除
+        '404':
+          $ref: '#/components/responses/Error'
+
+  /workspaces/{id}/containers/{containerId}/move:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ContainerId'
+    post:
+      tags: [container]
+      summary: 移动容器及其子树（管理员及以上）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContainerMoveInput'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Container'
+        '400':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+
+  /workspaces/{id}/container-icons:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      tags: [container]
+      summary: 已上传的货柜类型图标列表
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ContainerIcon'
+    post:
+      tags: [container]
+      summary: 上传货柜类型图标（管理员及以上）
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: 已上传
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContainerIcon'
+        '400':
+          $ref: '#/components/responses/Error'
+
+  /workspaces/{id}/container-icons/{iconId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ContainerIconId'
+    get:
+      tags: [container]
+      summary: 读取货柜类型图标文件
+      responses:
+        '200':
+          description: 图片二进制
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '304':
+          description: 未修改
+        '404':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags: [container]
+      summary: 删除未被引用的货柜类型图标（管理员及以上）
+      responses:
+        '204':
+          description: 已删除
+        '409':
+          $ref: '#/components/responses/Error'
+
 components:
   parameters:
     WorkspaceId:
@@ -708,6 +955,27 @@ components:
         type: integer
         format: int64
     IconId:
+      name: iconId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    ContainerTypeId:
+      name: typeId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    ContainerId:
+      name: containerId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    ContainerIconId:
       name: iconId
       in: path
       required: true
@@ -1037,6 +1305,171 @@ components:
           $ref: '#/components/schemas/LabelIconRef'
 
     LabelIcon:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        mime:
+          type: string
+          enum: [image/png, image/jpeg, image/webp]
+        size_bytes:
+          type: integer
+          format: int64
+        original_name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    BuiltinContainerIcon:
+      type: object
+      properties:
+        key:
+          type: string
+          example: Box
+        label_key:
+          type: string
+          example: containerIcon.box
+
+    ContainerType:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        workspace_id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        description:
+          type: string
+        icon:
+          $ref: '#/components/schemas/LabelIconRef'
+        sort_order:
+          type: integer
+        container_count:
+          type: integer
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ContainerTypeInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          maxLength: 64
+        description:
+          type: string
+          maxLength: 1024
+        icon:
+          $ref: '#/components/schemas/LabelIconRef'
+
+    ContainerTypePatch:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 64
+        description:
+          type: string
+          maxLength: 1024
+        icon:
+          $ref: '#/components/schemas/LabelIconRef'
+
+    ContainerTypeSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        icon:
+          $ref: '#/components/schemas/LabelIconRef'
+
+    Container:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        workspace_id:
+          type: integer
+          format: int64
+        container_type_id:
+          type: integer
+          format: int64
+        parent_id:
+          type: integer
+          format: int64
+          description: 0 表示根容器
+        name:
+          type: string
+        description:
+          type: string
+        type:
+          $ref: '#/components/schemas/ContainerTypeSummary'
+        sort_order:
+          type: integer
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/Container'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ContainerInput:
+      type: object
+      required: [name, container_type_id]
+      properties:
+        name:
+          type: string
+          maxLength: 64
+        description:
+          type: string
+          maxLength: 1024
+        container_type_id:
+          type: integer
+          format: int64
+        parent_id:
+          type: integer
+          format: int64
+          default: 0
+
+    ContainerPatch:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 64
+        description:
+          type: string
+          maxLength: 1024
+        container_type_id:
+          type: integer
+          format: int64
+
+    ContainerMoveInput:
+      type: object
+      required: [parent_id]
+      properties:
+        parent_id:
+          type: integer
+          format: int64
+
+    ContainerIcon:
       type: object
       properties:
         id:

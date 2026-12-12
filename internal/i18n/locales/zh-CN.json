@@ -46,5 +46,18 @@
   {"id": "errors.label_icon_too_large", "other": "图标不能超过 512KB"},
   {"id": "errors.label_icon_type_unsupported", "other": "仅支持 PNG、JPEG、WebP 图标"},
   {"id": "errors.label_icon_invalid", "other": "图标文件无效"},
-  {"id": "errors.label_icon_in_use", "other": "图标正在被标签使用"}
+  {"id": "errors.label_icon_in_use", "other": "图标正在被标签使用"},
+  {"id": "errors.container_type_not_found", "other": "货柜类型不存在"},
+  {"id": "errors.container_not_found", "other": "容器不存在"},
+  {"id": "errors.container_icon_not_found", "other": "图标不存在"},
+  {"id": "errors.container_type_name_exists", "other": "货柜类型名称已存在"},
+  {"id": "errors.container_name_exists", "other": "同级容器名称已存在"},
+  {"id": "errors.container_type_in_use", "other": "该类型下仍有容器，无法删除"},
+  {"id": "errors.container_name_too_long", "other": "名称不能超过 64 个字符"},
+  {"id": "errors.container_parent_invalid", "other": "父容器无效"},
+  {"id": "errors.container_cycle", "other": "不能将容器移动到自身或子容器下"},
+  {"id": "errors.container_icon_too_large", "other": "图标不能超过 512KB"},
+  {"id": "errors.container_icon_type_unsupported", "other": "仅支持 PNG、JPEG、WebP 图标"},
+  {"id": "errors.container_icon_invalid", "other": "图标文件无效"},
+  {"id": "errors.container_icon_in_use", "other": "图标正在被货柜类型使用"}
 ]

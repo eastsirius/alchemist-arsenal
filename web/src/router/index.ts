@@ -40,10 +40,16 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/MembersView.vue'),
       },
       {
+        path: 'workspaces/:id/containers',
+        name: 'workspace-containers',
+        component: () => import('@/views/ContainersView.vue'),
+      },
+      {
         path: 'workspaces/:id/locations',
-        name: 'workspace-locations',
-        component: () => import('@/views/ModulePlaceholderView.vue'),
-        meta: { module: 'locations' },
+        redirect: (to) => ({
+          name: 'workspace-containers',
+          params: { id: String(to.params.id) },
+        }),
       },
       {
         path: 'workspaces/:id/tags',

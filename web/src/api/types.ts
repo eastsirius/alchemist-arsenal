@@ -71,13 +71,29 @@ export interface MembersResponse {
 
 export type AssignableRole = 'admin' | 'member' | 'invisible'
 
-export type LabelIconKind = 'builtin' | 'upload'
+export type IconKind = 'builtin' | 'upload'
 
-export interface LabelIconRef {
-  kind: LabelIconKind
+export interface IconRef {
+  kind: IconKind
   key?: string
   id?: number
 }
+
+export type LabelIconKind = IconKind
+export type LabelIconRef = IconRef
+
+export interface IconAsset {
+  id: number
+  original_name: string
+}
+
+export interface BuiltinIcon {
+  key: string
+  label_key: string
+}
+
+export type BuiltinLabelIcon = BuiltinIcon
+export type BuiltinContainerIcon = BuiltinIcon
 
 export interface LabelType {
   id: number
@@ -112,9 +128,57 @@ export interface LabelIcon {
   created_at: string
 }
 
-export interface BuiltinLabelIcon {
-  key: string
-  label_key: string
+export interface ContainerType {
+  id: number
+  workspace_id: number
+  name: string
+  description: string
+  icon: IconRef
+  sort_order: number
+  container_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface ContainerTypeSummary {
+  id: number
+  name: string
+  icon: IconRef
+}
+
+export interface Container {
+  id: number
+  workspace_id: number
+  container_type_id: number
+  parent_id: number
+  name: string
+  description: string
+  type: ContainerTypeSummary
+  sort_order: number
+  children: Container[]
+  created_at: string
+  updated_at: string
+}
+
+export interface ContainerIcon {
+  id: number
+  mime: string
+  size_bytes: number
+  original_name: string
+  created_at: string
+}
+
+export interface ContainerTypePayload {
+  name: string
+  description: string
+  icon: IconRef
+}
+
+export interface ContainerPayload {
+  name: string
+  description: string
+  container_type_id: number
+  parent_id: number
 }
 
 export interface LabelTypePayload {

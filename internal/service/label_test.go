@@ -1,10 +1,6 @@
 package service
 
 import (
-	"bytes"
-	"image"
-	"image/color"
-	"image/png"
 	"strings"
 	"testing"
 
@@ -82,21 +78,5 @@ func TestValidateLabelNameValue(t *testing.T) {
 	}
 	if _, err := validateLabelNameValue(strings.Repeat("a", 65)); err == nil {
 		t.Fatal("超长名称应报错")
-	}
-}
-
-func TestDetectIconImage(t *testing.T) {
-	img := image.NewRGBA(image.Rect(0, 0, 1, 1))
-	img.Set(0, 0, color.RGBA{A: 255})
-	var buf bytes.Buffer
-	if err := png.Encode(&buf, img); err != nil {
-		t.Fatalf("encode png: %v", err)
-	}
-	mimeType, ext, ok := detectIconImage(buf.Bytes())
-	if !ok || mimeType != "image/png" || ext != ".png" {
-		t.Fatalf("PNG 识别异常: %q %q %v", mimeType, ext, ok)
-	}
-	if _, _, ok := detectIconImage([]byte(`<svg xmlns="http://www.w3.org/2000/svg"></svg>`)); ok {
-		t.Fatal("SVG 不应被识别为支持的图标")
 	}
 }

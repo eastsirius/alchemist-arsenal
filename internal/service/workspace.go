@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"gitee.com/eastsirius/alchemist-arsenal/internal/apperr"
+	"gitee.com/eastsirius/alchemist-arsenal/internal/containericon"
 	"gitee.com/eastsirius/alchemist-arsenal/internal/model"
 	"gitee.com/eastsirius/alchemist-arsenal/internal/permission"
 	"gitee.com/eastsirius/alchemist-arsenal/internal/store"
@@ -171,11 +172,27 @@ func (s *Service) CreateWorkspace(ctx context.Context, user *model.User, name, d
 		OwnerID:     user.ID,
 		GlobalRole:  permission.Invisible,
 	}
-	if err := s.store.CreateWorkspace(ctx, ws); err != nil {
+	if err := s.createWorkspaceWithDefaults(ctx, ws); err != nil {
 		return nil, err
 	}
 	view := s.buildView(user, ws, permission.Owner, user.DisplayName)
 	return &view, nil
+}
+
+// createWorkspaceWithDefaults 创建工作空间并写入内置货柜类型。
+func (s *Service) createWorkspaceWithDefaults(ctx context.Context, ws *model.Workspace) error {
+	defaults := containericon.DefaultTypes()
+	types := make([]model.ContainerType, 0, len(defaults))
+	for _, def := range defaults {
+		types = append(types, model.ContainerType{
+			Name:        def.Name,
+			Description: def.Description,
+			IconKind:    "builtin",
+			IconBuiltin: def.IconKey,
+			SortOrder:   def.SortOrder,
+		})
+	}
+	return s.store.CreateWorkspaceWithTypes(ctx, ws, types)
 }
 
 // UpdateWorkspace 修改军火库属性（仅所有者及以上）。
@@ -459,7 +476,7 @@ func (s *Service) EnsurePersonalWorkspace(ctx context.Context, user *model.User,
 		OwnerID:     user.ID,
 		GlobalRole:  permission.Invisible,
 	}
-	if err := s.store.CreateWorkspace(ctx, ws); err != nil {
+	if err := s.createWorkspaceWithDefaults(ctx, ws); err != nil {
 		return nil, false, err
 	}
 	return ws, true, nil

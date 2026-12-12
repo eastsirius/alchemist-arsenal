@@ -81,7 +81,7 @@ const workspace = ref<Workspace | null>(null)
 const id = ref(Number(route.params.id))
 
 const modules = [
-  { key: 'locations', desc: 'locationsDesc', ready: false },
+  { key: 'containers', desc: 'containersDesc', ready: true },
   { key: 'tags', desc: 'tagsDesc', ready: true },
   { key: 'items', desc: 'itemsDesc', ready: false },
 ]

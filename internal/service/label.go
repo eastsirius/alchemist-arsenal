@@ -3,36 +3,24 @@ package service
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"image"
-	_ "image/jpeg"
-	_ "image/png"
 	"io"
 	"io/fs"
 	"log/slog"
-	"net/http"
-	"path/filepath"
 	"strings"
 	"time"
 	"unicode/utf8"
 
-	_ "golang.org/x/image/webp"
-
 	"gitee.com/eastsirius/alchemist-arsenal/internal/apperr"
+	"gitee.com/eastsirius/alchemist-arsenal/internal/imageicon"
 	"gitee.com/eastsirius/alchemist-arsenal/internal/labelicon"
 	"gitee.com/eastsirius/alchemist-arsenal/internal/model"
-	"gitee.com/eastsirius/alchemist-arsenal/internal/permission"
 	"gitee.com/eastsirius/alchemist-arsenal/internal/store"
 )
 
 const (
-	maxLabelNameLength       = 64
-	maxLabelIconBytes        = 512 * 1024
-	maxLabelIconDimension    = 1024
-	maxLabelIconOriginalName = 255
+	maxLabelNameLength = 64
 )
 
 // LabelTypeView 是标签类型列表/详情返回结构。
@@ -125,27 +113,6 @@ func validateLabelNameValue(name string) (string, error) {
 	return name, nil
 }
 
-func (s *Service) requireLabelWorkspace(ctx context.Context, user *model.User, workspaceID int64, manage bool) (*model.Workspace, error) {
-	ws, err := s.store.WorkspaceByID(ctx, workspaceID)
-	if errors.Is(err, store.ErrNotFound) {
-		return nil, apperr.NotFound
-	}
-	if err != nil {
-		return nil, err
-	}
-	role, err := s.effectiveRole(ctx, user, ws)
-	if err != nil {
-		return nil, err
-	}
-	if !permission.CanView(role) {
-		return nil, apperr.NotFound
-	}
-	if manage && !permission.CanManageData(role) {
-		return nil, apperr.Forbidden
-	}
-	return ws, nil
-}
-
 func (s *Service) labelType(ctx context.Context, workspaceID, typeID int64) (*model.LabelType, error) {
 	t, err := s.store.LabelTypeByID(ctx, workspaceID, typeID)
 	if errors.Is(err, store.ErrNotFound) {
@@ -161,7 +128,7 @@ func (s *Service) labelType(ctx context.Context, workspaceID, typeID int64) (*mo
 
 // ListLabelTypes 返回工作空间下的标签类型。
 func (s *Service) ListLabelTypes(ctx context.Context, user *model.User, workspaceID int64) ([]LabelTypeView, error) {
-	if _, err := s.requireLabelWorkspace(ctx, user, workspaceID, false); err != nil {
+	if _, err := s.requireWorkspaceAccess(ctx, user, workspaceID, false); err != nil {
 		return nil, err
 	}
 	types, err := s.store.LabelTypesByWorkspace(ctx, workspaceID)
@@ -190,7 +157,7 @@ func (s *Service) ListLabelTypes(ctx context.Context, user *model.User, workspac
 
 // CreateLabelType 新建标签类型。
 func (s *Service) CreateLabelType(ctx context.Context, user *model.User, workspaceID int64, in LabelTypeInput) (*LabelTypeView, error) {
-	if _, err := s.requireLabelWorkspace(ctx, user, workspaceID, true); err != nil {
+	if _, err := s.requireWorkspaceAccess(ctx, user, workspaceID, true); err != nil {
 		return nil, err
 	}
 	name, err := validateLabelNameValue(in.Name)
@@ -224,7 +191,7 @@ func (s *Service) CreateLabelType(ctx context.Context, user *model.User, workspa
 
 // UpdateLabelType 修改标签类型。
 func (s *Service) UpdateLabelType(ctx context.Context, user *model.User, workspaceID, typeID int64, patch LabelTypePatch) (*LabelTypeView, error) {
-	if _, err := s.requireLabelWorkspace(ctx, user, workspaceID, true); err != nil {
+	if _, err := s.requireWorkspaceAccess(ctx, user, workspaceID, true); err != nil {
 		return nil, err
 	}
 	t, err := s.labelType(ctx, workspaceID, typeID)
@@ -268,7 +235,7 @@ func (s *Service) UpdateLabelType(ctx context.Context, user *model.User, workspa
 
 // DeleteLabelType 级联删除标签类型及其全部标签。
 func (s *Service) DeleteLabelType(ctx context.Context, user *model.User, workspaceID, typeID int64) error {
-	if _, err := s.requireLabelWorkspace(ctx, user, workspaceID, true); err != nil {
+	if _, err := s.requireWorkspaceAccess(ctx, user, workspaceID, true); err != nil {
 		return err
 	}
 	if _, err := s.labelType(ctx, workspaceID, typeID); err != nil {
@@ -293,7 +260,7 @@ func (s *Service) DeleteLabelType(ctx context.Context, user *model.User, workspa
 
 // LabelTree 返回指定类型下的完整标签树。
 func (s *Service) LabelTree(ctx context.Context, user *model.User, workspaceID, typeID int64) ([]LabelView, error) {
-	if _, err := s.requireLabelWorkspace(ctx, user, workspaceID, false); err != nil {
+	if _, err := s.requireWorkspaceAccess(ctx, user, workspaceID, false); err != nil {
 		return nil, err
 	}
 	if _, err := s.labelType(ctx, workspaceID, typeID); err != nil {
@@ -308,7 +275,7 @@ func (s *Service) LabelTree(ctx context.Context, user *model.User, workspaceID, 
 
 // CreateLabel 新建标签。
 func (s *Service) CreateLabel(ctx context.Context, user *model.User, workspaceID, typeID int64, in LabelInput) (*LabelView, error) {
-	if _, err := s.requireLabelWorkspace(ctx, user, workspaceID, true); err != nil {
+	if _, err := s.requireWorkspaceAccess(ctx, user, workspaceID, true); err != nil {
 		return nil, err
 	}
 	if _, err := s.labelType(ctx, workspaceID, typeID); err != nil {
@@ -362,7 +329,7 @@ func (s *Service) CreateLabel(ctx context.Context, user *model.User, workspaceID
 
 // UpdateLabel 修改标签。
 func (s *Service) UpdateLabel(ctx context.Context, user *model.User, workspaceID, typeID, labelID int64, patch LabelPatch) (*LabelView, error) {
-	if _, err := s.requireLabelWorkspace(ctx, user, workspaceID, true); err != nil {
+	if _, err := s.requireWorkspaceAccess(ctx, user, workspaceID, true); err != nil {
 		return nil, err
 	}
 	l, err := s.store.LabelByID(ctx, workspaceID, typeID, labelID)
@@ -437,7 +404,7 @@ func (s *Service) UpdateLabel(ctx context.Context, user *model.User, workspaceID
 
 // DeleteLabel 级联删除标签及其子树。
 func (s *Service) DeleteLabel(ctx context.Context, user *model.User, workspaceID, typeID, labelID int64) error {
-	if _, err := s.requireLabelWorkspace(ctx, user, workspaceID, true); err != nil {
+	if _, err := s.requireWorkspaceAccess(ctx, user, workspaceID, true); err != nil {
 		return err
 	}
 	if _, err := s.store.LabelByID(ctx, workspaceID, typeID, labelID); err != nil {
@@ -472,7 +439,7 @@ func (s *Service) DeleteLabel(ctx context.Context, user *model.User, workspaceID
 
 // ListLabelIcons 返回工作空间下已上传的图标。
 func (s *Service) ListLabelIcons(ctx context.Context, user *model.User, workspaceID int64) ([]LabelIconView, error) {
-	if _, err := s.requireLabelWorkspace(ctx, user, workspaceID, false); err != nil {
+	if _, err := s.requireWorkspaceAccess(ctx, user, workspaceID, false); err != nil {
 		return nil, err
 	}
 	icons, err := s.store.LabelIconsByWorkspace(ctx, workspaceID)
@@ -494,28 +461,28 @@ func (s *Service) ListLabelIcons(ctx context.Context, user *model.User, workspac
 
 // UploadLabelIcon 校验并保存上传的图标。
 func (s *Service) UploadLabelIcon(ctx context.Context, user *model.User, workspaceID int64, data []byte, filename string) (*LabelIconView, error) {
-	if _, err := s.requireLabelWorkspace(ctx, user, workspaceID, true); err != nil {
+	if _, err := s.requireWorkspaceAccess(ctx, user, workspaceID, true); err != nil {
 		return nil, err
 	}
 	if len(data) == 0 {
 		return nil, apperr.LabelIconInvalid
 	}
-	if len(data) > maxLabelIconBytes {
+	if len(data) > imageicon.MaxBytes {
 		return nil, apperr.LabelIconTooLarge
 	}
-	mimeType, ext, ok := detectIconImage(data)
+	mimeType, ext, ok := imageicon.Detect(data)
 	if !ok {
 		return nil, apperr.LabelIconTypeUnsupported
 	}
-	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
+	cfg, err := imageicon.DecodeConfig(data)
 	if err != nil {
 		return nil, apperr.LabelIconInvalid
 	}
 	if cfg.Width <= 0 || cfg.Height <= 0 ||
-		cfg.Width > maxLabelIconDimension || cfg.Height > maxLabelIconDimension {
+		cfg.Width > imageicon.MaxDimension || cfg.Height > imageicon.MaxDimension {
 		return nil, apperr.LabelIconInvalid
 	}
-	key, err := randomIconKey(workspaceID, ext)
+	key, err := imageicon.RandomKey("label-icons", workspaceID, ext)
 	if err != nil {
 		return nil, err
 	}
@@ -527,7 +494,7 @@ func (s *Service) UploadLabelIcon(ctx context.Context, user *model.User, workspa
 		ObjectKey:    key,
 		Mime:         mimeType,
 		SizeBytes:    int64(len(data)),
-		OriginalName: sanitizeFilename(filename),
+		OriginalName: imageicon.SanitizeFilename(filename),
 		CreatedBy:    user.ID,
 	}
 	if err := s.store.CreateLabelIcon(ctx, icon); err != nil {
@@ -545,7 +512,7 @@ func (s *Service) UploadLabelIcon(ctx context.Context, user *model.User, workspa
 
 // GetLabelIcon 读取图标文件。
 func (s *Service) GetLabelIcon(ctx context.Context, user *model.User, workspaceID, iconID int64) (*LabelIconContent, error) {
-	if _, err := s.requireLabelWorkspace(ctx, user, workspaceID, false); err != nil {
+	if _, err := s.requireWorkspaceAccess(ctx, user, workspaceID, false); err != nil {
 		return nil, err
 	}
 	icon, err := s.store.LabelIconByID(ctx, workspaceID, iconID)
@@ -572,7 +539,7 @@ func (s *Service) GetLabelIcon(ctx context.Context, user *model.User, workspaceI
 
 // DeleteLabelIcon 删除未被引用的图标。
 func (s *Service) DeleteLabelIcon(ctx context.Context, user *model.User, workspaceID, iconID int64) error {
-	if _, err := s.requireLabelWorkspace(ctx, user, workspaceID, true); err != nil {
+	if _, err := s.requireWorkspaceAccess(ctx, user, workspaceID, true); err != nil {
 		return err
 	}
 	icon, err := s.store.LabelIconByID(ctx, workspaceID, iconID)
@@ -772,34 +739,4 @@ func labelToView(l model.Label) LabelView {
 		CreatedAt:   l.CreatedAt,
 		UpdatedAt:   l.UpdatedAt,
 	}
-}
-
-func detectIconImage(data []byte) (string, string, bool) {
-	if len(data) >= 12 && string(data[0:4]) == "RIFF" && string(data[8:12]) == "WEBP" {
-		return "image/webp", ".webp", true
-	}
-	switch http.DetectContentType(data) {
-	case "image/png":
-		return "image/png", ".png", true
-	case "image/jpeg":
-		return "image/jpeg", ".jpg", true
-	default:
-		return "", "", false
-	}
-}
-
-func randomIconKey(workspaceID int64, ext string) (string, error) {
-	buf := make([]byte, 16)
-	if _, err := rand.Read(buf); err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("label-icons/%d/%s%s", workspaceID, hex.EncodeToString(buf), ext), nil
-}
-
-func sanitizeFilename(name string) string {
-	name = filepath.Base(strings.TrimSpace(name))
-	if utf8.RuneCountInString(name) > maxLabelIconOriginalName {
-		name = string([]rune(name)[:maxLabelIconOriginalName])
-	}
-	return name
 }

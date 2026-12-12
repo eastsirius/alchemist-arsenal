@@ -101,10 +101,11 @@
 
 ## 六、模块
 
-军火库下设位置管理、标签管理、物品管理三个入口。
+军火库下设收纳容器、标签管理、物品管理三个入口。
 
+- **收纳容器**：已实现。工作空间下可管理货柜类型（名称、描述、内置/上传图标），容器为树形结构（名称、描述、类型），支持任意类型嵌套、移动整棵子树、级联删除；删除类型要求其下没有容器。新建工作空间自动创建柜子、箱子、抽屉、架子、收纳盒、其他六个内置类型。
 - **标签管理**：已实现。工作空间下可有多个标签类型（名称、描述），每个类型下为树形标签（名称、描述、图标，支持子标签）；图标支持内置图标与用户上传（PNG/JPEG/WebP，≤512KB）。标签与标签类型均按工作空间隔离，成员只读，管理员及以上可管理，删除采用级联策略。
-- **位置管理、物品管理**：仍为“功能建设中”占位页，路由命名空间已预留。
+- **物品管理**：仍为“功能建设中”占位页，路由命名空间已预留。
 
 ## 七、超级管理员模式
 
@@ -132,11 +133,16 @@
 | `label_types` | id、workspace_id、name、description、sort_order、时间戳 |
 | `labels` | id、workspace_id、label_type_id、parent_id、name、description、icon_kind、icon_builtin、icon_id、sort_order、时间戳 |
 | `label_icons` | id、workspace_id、object_key、mime、size_bytes、original_name、created_by、created_at |
+| `container_types` | id、workspace_id、name、description、icon_kind、icon_builtin、icon_id、sort_order、时间戳 |
+| `containers` | id、workspace_id、container_type_id、parent_id、name、description、sort_order、时间戳 |
+| `container_icons` | id、workspace_id、object_key、mime、size_bytes、original_name、created_by、created_at |
 
 - `users` 上 `(auth_source, username)` 与 `(auth_source, external_uid)` 唯一
 - `label_types` 上 `(workspace_id, name)` 唯一
 - `labels` 上 `(label_type_id, parent_id, name)` 唯一，`parent_id=0` 表示类型下的根标签
-- 上传图标的对象存于对象存储，`label_icons` 仅保存元数据与对象 key
+- `container_types` 上 `(workspace_id, name)` 唯一
+- `containers` 上 `(workspace_id, parent_id, name)` 唯一，`parent_id=0` 表示根容器
+- 上传图标的对象存于对象存储，`label_icons` / `container_icons` 仅保存元数据与对象 key
 - 超级管理员模式无数据库表
 
 ## 十、接口概览
@@ -151,6 +157,9 @@
 - 标签类型：`GET/POST /workspaces/{id}/label-types`、`PATCH/DELETE /workspaces/{id}/label-types/{typeId}`
 - 标签：`GET/POST /workspaces/{id}/label-types/{typeId}/labels`、`PATCH/DELETE /workspaces/{id}/label-types/{typeId}/labels/{labelId}`
 - 标签图标：`GET/POST /workspaces/{id}/label-icons`、`GET/DELETE /workspaces/{id}/label-icons/{iconId}`、`GET /system/label-icons`
+- 货柜类型：`GET/POST /workspaces/{id}/container-types`、`PATCH/DELETE /workspaces/{id}/container-types/{typeId}`
+- 容器：`GET/POST /workspaces/{id}/containers`、`PATCH/DELETE /workspaces/{id}/containers/{containerId}`、`POST /workspaces/{id}/containers/{containerId}/move`
+- 货柜类型图标：`GET/POST /workspaces/{id}/container-icons`、`GET/DELETE /workspaces/{id}/container-icons/{iconId}`、`GET /system/container-icons`
 - 账号管理（仅 B/S）：`GET/POST /admin/users`、`PATCH /admin/users/{id}`
 - 健康检查：`GET /healthz`
 
@@ -179,8 +188,9 @@
 
 ## 十三、后续扩展
 
-- 位置、物品模块
-- 标签手动排序/拖拽排序（数据表已预留 `sort_order`）
+- 物品模块
+- 容器/标签手动排序、拖拽排序（数据表已预留 `sort_order`）
+- 容器与物品关联、标签与物品关联
 - 军火库删除与退出
 - 分享链接/二维码
 - 审计日志

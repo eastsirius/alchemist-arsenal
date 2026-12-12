@@ -70,6 +70,24 @@ func New(cfg config.Config, svc *service.Service, i18nSvc *bizI18n.Service, log 
 		authed.GET("/workspaces/:id/label-icons/:iconId", h.getLabelIcon)
 		authed.DELETE("/workspaces/:id/label-icons/:iconId", h.deleteLabelIcon)
 
+		authed.GET("/system/container-icons", h.builtinContainerIcons)
+
+		authed.GET("/workspaces/:id/container-types", h.listContainerTypes)
+		authed.POST("/workspaces/:id/container-types", h.createContainerType)
+		authed.PATCH("/workspaces/:id/container-types/:typeId", h.updateContainerType)
+		authed.DELETE("/workspaces/:id/container-types/:typeId", h.deleteContainerType)
+
+		authed.GET("/workspaces/:id/containers", h.containerTree)
+		authed.POST("/workspaces/:id/containers", h.createContainer)
+		authed.PATCH("/workspaces/:id/containers/:containerId", h.updateContainer)
+		authed.POST("/workspaces/:id/containers/:containerId/move", h.moveContainer)
+		authed.DELETE("/workspaces/:id/containers/:containerId", h.deleteContainer)
+
+		authed.GET("/workspaces/:id/container-icons", h.listContainerIcons)
+		authed.POST("/workspaces/:id/container-icons", h.uploadContainerIcon)
+		authed.GET("/workspaces/:id/container-icons/:iconId", h.getContainerIcon)
+		authed.DELETE("/workspaces/:id/container-icons/:iconId", h.deleteContainerIcon)
+
 		r.GET(prefix+"/healthz", h.health)
 	}
 

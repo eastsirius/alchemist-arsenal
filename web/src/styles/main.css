@@ -249,14 +249,14 @@ a {
   display: none;
 }
 
-.label-dialog {
+.arsenal-dialog {
   max-width: 92vw;
   max-height: 88vh;
   display: flex;
   flex-direction: column;
 }
 
-.label-dialog .el-dialog__body {
+.arsenal-dialog .el-dialog__body {
   overflow-y: auto;
 }
 
