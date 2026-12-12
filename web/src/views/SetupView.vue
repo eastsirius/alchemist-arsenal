@@ -55,6 +55,7 @@ async function submit() {
   loading.value = true
   try {
     await auth.setup(password.value, displayName.value)
+    await auth.fetchMe()
     await app.loadPublicInfo(true)
     workspaces.loaded = false
     ElMessage.success(t('auth.setupDone'))

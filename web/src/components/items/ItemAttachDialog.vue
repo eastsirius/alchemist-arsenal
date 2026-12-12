@@ -65,7 +65,7 @@ const { t } = useI18n()
 const candidates = ref<Item[]>([])
 const loading = ref(false)
 const saving = ref(false)
-const targetId = ref(0)
+const targetId = ref<number | undefined>(undefined)
 
 const target = computed(() => candidates.value.find((item) => item.id === targetId.value) || null)
 
@@ -95,19 +95,20 @@ watch(
   () => props.modelValue,
   (visible) => {
     if (!visible) return
-    targetId.value = 0
+    targetId.value = undefined
     loadCandidates('')
   },
 )
 
 async function submit() {
-  if (!props.source || !targetId.value) {
+  const targetItem = targetId.value
+  if (!props.source || !targetItem) {
     ElMessage.warning(t('item.attachTargetRequired'))
     return
   }
   saving.value = true
   try {
-    await itemsApi.attach(props.workspaceId, props.source.id, targetId.value)
+    await itemsApi.attach(props.workspaceId, props.source.id, targetItem)
     ElMessage.success(t('item.attached'))
     emit('saved')
     emit('update:modelValue', false)

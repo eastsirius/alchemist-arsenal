@@ -159,7 +159,7 @@ const saving = ref(false)
 const mode = ref<'existing' | 'new'>('existing')
 
 const form = reactive({
-  classId: 0,
+  classId: undefined as number | undefined,
   containerId: undefined as number | undefined,
   quantity: 1,
   remark: '',
@@ -191,7 +191,7 @@ watch(
   (visible) => {
     if (!visible) return
     mode.value = 'existing'
-    form.classId = availableClasses.value[0]?.id ?? 0
+    form.classId = availableClasses.value[0]?.id ?? undefined
     form.containerId = undefined
     form.quantity = 1
     form.remark = ''
@@ -206,11 +206,12 @@ watch(
 
 async function submit() {
   const containerId = form.containerId
+  const classId = form.classId
   if (!containerId) {
     ElMessage.warning(t('errors.item_container_required'))
     return
   }
-  if (mode.value === 'existing' && !form.classId) {
+  if (mode.value === 'existing' && !classId) {
     ElMessage.warning(t('item.classRequired'))
     return
   }
@@ -226,7 +227,7 @@ async function submit() {
   try {
     if (mode.value === 'existing') {
       await itemsApi.createItems(props.workspaceId, {
-        item_class_id: form.classId,
+        item_class_id: classId as number,
         container_id: containerId,
         quantity: form.quantity,
         remark: form.remark,
