@@ -83,8 +83,8 @@
 | 修改名称、描述、权限设置 | ✗ | ✗ | ✗ | ✓ | ✓ |
 | 邀请/移除成员、修改成员角色 | ✗ | ✗ | ✗ | ✓ | ✓ |
 | 转让军火库 | ✗ | ✗ | ✗ | ✓ | ✓ |
-| 模块数据读取（未来） | ✗ | ✓ | ✓ | ✓ | ✓ |
-| 模块数据管理（未来） | ✗ | ✗ | ✓ | ✓ | ✓ |
+| 模块数据读取 | ✗ | ✓ | ✓ | ✓ | ✓ |
+| 模块数据管理 | ✗ | ✗ | ✓ | ✓ | ✓ |
 
 ## 五、军火库
 
@@ -99,9 +99,12 @@
    - 默认可选角色：管理员 / 成员 / 不可见
 7. v1 不提供删除军火库与主动退出。
 
-## 六、模块占位
+## 六、模块
 
-军火库下设位置管理、标签管理、物品管理三个入口，v1 仅展示“功能建设中”占位页，不建立后端表与接口，路由命名空间已预留。
+军火库下设位置管理、标签管理、物品管理三个入口。
+
+- **标签管理**：已实现。工作空间下可有多个标签类型（名称、描述），每个类型下为树形标签（名称、描述、图标，支持子标签）；图标支持内置图标与用户上传（PNG/JPEG/WebP，≤512KB）。标签与标签类型均按工作空间隔离，成员只读，管理员及以上可管理，删除采用级联策略。
+- **位置管理、物品管理**：仍为“功能建设中”占位页，路由命名空间已预留。
 
 ## 七、超级管理员模式
 
@@ -126,8 +129,14 @@
 | `workspaces` | id、name、description、owner_id、global_role、时间戳 |
 | `workspace_members` | id、workspace_id、user_id、role，`(workspace_id,user_id)` 唯一 |
 | `workspace_invites` | id、workspace_id、username、role、invited_by_user |
+| `label_types` | id、workspace_id、name、description、sort_order、时间戳 |
+| `labels` | id、workspace_id、label_type_id、parent_id、name、description、icon_kind、icon_builtin、icon_id、sort_order、时间戳 |
+| `label_icons` | id、workspace_id、object_key、mime、size_bytes、original_name、created_by、created_at |
 
 - `users` 上 `(auth_source, username)` 与 `(auth_source, external_uid)` 唯一
+- `label_types` 上 `(workspace_id, name)` 唯一
+- `labels` 上 `(label_type_id, parent_id, name)` 唯一，`parent_id=0` 表示类型下的根标签
+- 上传图标的对象存于对象存储，`label_icons` 仅保存元数据与对象 key
 - 超级管理员模式无数据库表
 
 ## 十、接口概览
@@ -139,6 +148,9 @@
 - 系统：`POST /system/super-admin-mode`
 - 军火库：`GET/POST /workspaces`、`GET/PATCH /workspaces/{id}`、`POST /workspaces/{id}/transfer`
 - 成员：`GET/POST /workspaces/{id}/members`、`PATCH/DELETE /workspaces/{id}/members/{userId}`
+- 标签类型：`GET/POST /workspaces/{id}/label-types`、`PATCH/DELETE /workspaces/{id}/label-types/{typeId}`
+- 标签：`GET/POST /workspaces/{id}/label-types/{typeId}/labels`、`PATCH/DELETE /workspaces/{id}/label-types/{typeId}/labels/{labelId}`
+- 标签图标：`GET/POST /workspaces/{id}/label-icons`、`GET/DELETE /workspaces/{id}/label-icons/{iconId}`、`GET /system/label-icons`
 - 账号管理（仅 B/S）：`GET/POST /admin/users`、`PATCH /admin/users/{id}`
 - 健康检查：`GET /healthz`
 
@@ -167,7 +179,8 @@
 
 ## 十三、后续扩展
 
-- 位置、标签、物品模块
+- 位置、物品模块
+- 标签手动排序/拖拽排序（数据表已预留 `sort_order`）
 - 军火库删除与退出
 - 分享链接/二维码
 - 审计日志

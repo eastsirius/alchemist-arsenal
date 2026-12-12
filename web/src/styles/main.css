@@ -249,6 +249,17 @@ a {
   display: none;
 }
 
+.label-dialog {
+  max-width: 92vw;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.label-dialog .el-dialog__body {
+  overflow-y: auto;
+}
+
 @media (max-width: 720px) {
   .page {
     padding: 16px;

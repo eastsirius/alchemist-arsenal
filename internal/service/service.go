@@ -7,6 +7,7 @@ import (
 	"gitee.com/eastsirius/alchemist-arsenal/internal/config"
 	bizI18n "gitee.com/eastsirius/alchemist-arsenal/internal/i18n"
 	"gitee.com/eastsirius/alchemist-arsenal/internal/model"
+	"gitee.com/eastsirius/alchemist-arsenal/internal/objectstore"
 	"gitee.com/eastsirius/alchemist-arsenal/internal/permission"
 	"gitee.com/eastsirius/alchemist-arsenal/internal/store"
 )
@@ -31,20 +32,24 @@ func (s *SuperAdminState) Set(v bool) {
 
 // Service 聚合业务逻辑。
 type Service struct {
-	store *store.Store
-	cfg   config.Config
-	i18n  *bizI18n.Service
-	super SuperAdminState
-	locks sync.Map // userID -> *sync.Mutex
+	store   *store.Store
+	cfg     config.Config
+	i18n    *bizI18n.Service
+	storage objectstore.Store
+	super   SuperAdminState
+	locks   sync.Map // userID -> *sync.Mutex
 }
 
 // New 创建业务服务。
-func New(st *store.Store, cfg config.Config, i18nSvc *bizI18n.Service) *Service {
-	return &Service{store: st, cfg: cfg, i18n: i18nSvc}
+func New(st *store.Store, cfg config.Config, i18nSvc *bizI18n.Service, storage objectstore.Store) *Service {
+	return &Service{store: st, cfg: cfg, i18n: i18nSvc, storage: storage}
 }
 
 // Store 返回数据访问对象。
 func (s *Service) Store() *store.Store { return s.store }
+
+// Storage 返回对象存储。
+func (s *Service) Storage() objectstore.Store { return s.storage }
 
 // I18n 返回国际化服务。
 func (s *Service) I18n() *bizI18n.Service { return s.i18n }

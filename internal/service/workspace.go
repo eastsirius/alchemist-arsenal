@@ -20,16 +20,17 @@ const (
 
 // WorkspaceView 是军火库列表/详情返回结构。
 type WorkspaceView struct {
-	ID          int64     `json:"id"`
-	Name        string    `json:"name"`
-	Description string    `json:"description"`
-	OwnerID     int64     `json:"owner_id"`
-	OwnerName   string    `json:"owner_name"`
-	GlobalRole  string    `json:"global_role"`
-	MyRole      string    `json:"my_role"`
-	CanManage   bool      `json:"can_manage"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID            int64     `json:"id"`
+	Name          string    `json:"name"`
+	Description   string    `json:"description"`
+	OwnerID       int64     `json:"owner_id"`
+	OwnerName     string    `json:"owner_name"`
+	GlobalRole    string    `json:"global_role"`
+	MyRole        string    `json:"my_role"`
+	CanManage     bool      `json:"can_manage"`
+	CanManageData bool      `json:"can_manage_data"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
 }
 
 // OwnerView 是成员页中的所有者信息。
@@ -41,9 +42,9 @@ type OwnerView struct {
 
 // MembersResponse 是成员列表返回结构。
 type MembersResponse struct {
-	Owner   OwnerView           `json:"owner"`
-	Members []store.MemberView  `json:"members"`
-	Invites []store.InviteView  `json:"invites,omitempty"`
+	Owner   OwnerView          `json:"owner"`
+	Members []store.MemberView `json:"members"`
+	Invites []store.InviteView `json:"invites,omitempty"`
 }
 
 // WorkspacePatch 描述可修改的军火库属性。
@@ -73,16 +74,17 @@ func validateDescription(desc string) error {
 
 func (s *Service) buildView(user *model.User, ws *model.Workspace, role, ownerName string) WorkspaceView {
 	return WorkspaceView{
-		ID:          ws.ID,
-		Name:        ws.Name,
-		Description: ws.Description,
-		OwnerID:     ws.OwnerID,
-		OwnerName:   ownerName,
-		GlobalRole:  ws.GlobalRole,
-		MyRole:      role,
-		CanManage:   permission.CanManageWorkspace(role),
-		CreatedAt:   ws.CreatedAt,
-		UpdatedAt:   ws.UpdatedAt,
+		ID:            ws.ID,
+		Name:          ws.Name,
+		Description:   ws.Description,
+		OwnerID:       ws.OwnerID,
+		OwnerName:     ownerName,
+		GlobalRole:    ws.GlobalRole,
+		MyRole:        role,
+		CanManage:     permission.CanManageWorkspace(role),
+		CanManageData: permission.CanManageData(role),
+		CreatedAt:     ws.CreatedAt,
+		UpdatedAt:     ws.UpdatedAt,
 	}
 }
 
@@ -318,7 +320,7 @@ func (s *Service) Members(ctx context.Context, user *model.User, wsID int64) (*M
 		return nil, err
 	}
 	resp := &MembersResponse{
-		Owner: OwnerView{ID: owner.ID, Username: owner.Username, DisplayName: owner.DisplayName},
+		Owner:   OwnerView{ID: owner.ID, Username: owner.Username, DisplayName: owner.DisplayName},
 		Members: members,
 	}
 	if permission.CanManageWorkspace(role) {

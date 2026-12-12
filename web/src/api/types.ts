@@ -40,6 +40,7 @@ export interface Workspace {
   global_role: string
   my_role: string
   can_manage: boolean
+  can_manage_data: boolean
   created_at: string
   updated_at: string
 }
@@ -69,3 +70,61 @@ export interface MembersResponse {
 }
 
 export type AssignableRole = 'admin' | 'member' | 'invisible'
+
+export type LabelIconKind = 'builtin' | 'upload'
+
+export interface LabelIconRef {
+  kind: LabelIconKind
+  key?: string
+  id?: number
+}
+
+export interface LabelType {
+  id: number
+  workspace_id: number
+  name: string
+  description: string
+  sort_order: number
+  label_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface Label {
+  id: number
+  workspace_id: number
+  label_type_id: number
+  parent_id: number
+  name: string
+  description: string
+  icon: LabelIconRef
+  sort_order: number
+  children: Label[]
+  created_at: string
+  updated_at: string
+}
+
+export interface LabelIcon {
+  id: number
+  mime: string
+  size_bytes: number
+  original_name: string
+  created_at: string
+}
+
+export interface BuiltinLabelIcon {
+  key: string
+  label_key: string
+}
+
+export interface LabelTypePayload {
+  name: string
+  description: string
+}
+
+export interface LabelPayload {
+  name: string
+  description: string
+  parent_id: number
+  icon: LabelIconRef
+}

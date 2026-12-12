@@ -16,6 +16,7 @@ tags:
   - name: system
   - name: auth
   - name: workspace
+  - name: label
   - name: admin
 
 paths:
@@ -452,10 +453,262 @@ paths:
                   version:
                     type: string
 
+  /system/label-icons:
+    get:
+      tags: [label]
+      summary: 内置标签图标目录
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BuiltinLabelIcon'
+
+  /workspaces/{id}/label-types:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      tags: [label]
+      summary: 标签类型列表
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LabelType'
+    post:
+      tags: [label]
+      summary: 新建标签类型（管理员及以上）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LabelTypeInput'
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabelType'
+        '409':
+          $ref: '#/components/responses/Error'
+
+  /workspaces/{id}/label-types/{typeId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/TypeId'
+    patch:
+      tags: [label]
+      summary: 修改标签类型（管理员及以上）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LabelTypePatch'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabelType'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags: [label]
+      summary: 级联删除标签类型（管理员及以上）
+      responses:
+        '204':
+          description: 已删除
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+
+  /workspaces/{id}/label-types/{typeId}/labels:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/TypeId'
+    get:
+      tags: [label]
+      summary: 标签树
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Label'
+    post:
+      tags: [label]
+      summary: 新建标签（管理员及以上）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LabelInput'
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Label'
+        '400':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+
+  /workspaces/{id}/label-types/{typeId}/labels/{labelId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/TypeId'
+      - $ref: '#/components/parameters/LabelId'
+    patch:
+      tags: [label]
+      summary: 修改标签（管理员及以上）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LabelPatch'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Label'
+        '400':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags: [label]
+      summary: 级联删除标签子树（管理员及以上）
+      responses:
+        '204':
+          description: 已删除
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+
+  /workspaces/{id}/label-icons:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      tags: [label]
+      summary: 已上传图标列表
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LabelIcon'
+    post:
+      tags: [label]
+      summary: 上传图标（管理员及以上）
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: 已上传
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabelIcon'
+        '400':
+          $ref: '#/components/responses/Error'
+
+  /workspaces/{id}/label-icons/{iconId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/IconId'
+    get:
+      tags: [label]
+      summary: 读取图标文件
+      responses:
+        '200':
+          description: 图片二进制
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '304':
+          description: 未修改
+        '404':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags: [label]
+      summary: 删除未被引用的图标（管理员及以上）
+      responses:
+        '204':
+          description: 已删除
+        '409':
+          $ref: '#/components/responses/Error'
+
 components:
   parameters:
     WorkspaceId:
       name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    TypeId:
+      name: typeId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    LabelId:
+      name: labelId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    IconId:
+      name: iconId
       in: path
       required: true
       schema:
@@ -644,3 +897,159 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Invite'
+
+    BuiltinLabelIcon:
+      type: object
+      properties:
+        key:
+          type: string
+          example: CollectionTag
+        label_key:
+          type: string
+          example: labelIcon.collectionTag
+
+    LabelType:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        workspace_id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        description:
+          type: string
+        sort_order:
+          type: integer
+        label_count:
+          type: integer
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    LabelTypeInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          maxLength: 64
+        description:
+          type: string
+          maxLength: 1024
+
+    LabelTypePatch:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 64
+        description:
+          type: string
+          maxLength: 1024
+
+    LabelIconRef:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [builtin, upload]
+        key:
+          type: string
+          description: kind=builtin 时的内置图标 key
+        id:
+          type: integer
+          format: int64
+          description: kind=upload 时的图标 ID
+
+    Label:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        workspace_id:
+          type: integer
+          format: int64
+        label_type_id:
+          type: integer
+          format: int64
+        parent_id:
+          type: integer
+          format: int64
+          description: 0 表示根标签
+        name:
+          type: string
+        description:
+          type: string
+        icon:
+          $ref: '#/components/schemas/LabelIconRef'
+        sort_order:
+          type: integer
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/Label'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    LabelInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          maxLength: 64
+        description:
+          type: string
+          maxLength: 1024
+        parent_id:
+          type: integer
+          format: int64
+          default: 0
+        icon:
+          $ref: '#/components/schemas/LabelIconRef'
+
+    LabelPatch:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 64
+        description:
+          type: string
+          maxLength: 1024
+        parent_id:
+          type: integer
+          format: int64
+        icon:
+          $ref: '#/components/schemas/LabelIconRef'
+
+    LabelIcon:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        mime:
+          type: string
+          enum: [image/png, image/jpeg, image/webp]
+        size_bytes:
+          type: integer
+          format: int64
+        original_name:
+          type: string
+        created_at:
+          type: string
+          format: date-time

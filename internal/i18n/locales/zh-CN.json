@@ -34,5 +34,17 @@
   {"id": "errors.description_too_long", "other": "描述不能超过 1024 个字符"},
   {"id": "errors.admin_cannot_disable", "other": "不能禁用 admin 账号"},
   {"id": "errors.admin_cannot_rename", "other": "不能修改 admin 账号的用户名"},
-  {"id": "errors.invite_not_found", "other": "邀请不存在"}
+  {"id": "errors.invite_not_found", "other": "邀请不存在"},
+  {"id": "errors.label_type_not_found", "other": "标签类型不存在"},
+  {"id": "errors.label_not_found", "other": "标签不存在"},
+  {"id": "errors.label_icon_not_found", "other": "图标不存在"},
+  {"id": "errors.label_type_name_exists", "other": "标签类型名称已存在"},
+  {"id": "errors.label_name_exists", "other": "同级标签名称已存在"},
+  {"id": "errors.label_name_too_long", "other": "名称不能超过 64 个字符"},
+  {"id": "errors.label_parent_invalid", "other": "父标签无效"},
+  {"id": "errors.label_cycle", "other": "不能将标签移动到自身或子标签下"},
+  {"id": "errors.label_icon_too_large", "other": "图标不能超过 512KB"},
+  {"id": "errors.label_icon_type_unsupported", "other": "仅支持 PNG、JPEG、WebP 图标"},
+  {"id": "errors.label_icon_invalid", "other": "图标文件无效"},
+  {"id": "errors.label_icon_in_use", "other": "图标正在被标签使用"}
 ]

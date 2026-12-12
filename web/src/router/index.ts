@@ -48,8 +48,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'workspaces/:id/tags',
         name: 'workspace-tags',
-        component: () => import('@/views/ModulePlaceholderView.vue'),
-        meta: { module: 'tags' },
+        component: () => import('@/views/TagsView.vue'),
       },
       {
         path: 'workspaces/:id/items',

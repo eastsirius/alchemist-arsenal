@@ -49,7 +49,12 @@
         >
           <h3>{{ t(`module.${module.key}`) }}</h3>
           <p>{{ t(`module.${module.desc}`) }}</p>
-          <el-tag size="small" type="info" effect="plain">{{ t('module.placeholder') }}</el-tag>
+          <el-tag v-if="module.ready" size="small" type="success" effect="plain">
+            {{ t('module.ready') }}
+          </el-tag>
+          <el-tag v-else size="small" type="info" effect="plain">
+            {{ t('module.placeholder') }}
+          </el-tag>
         </router-link>
       </div>
     </template>
@@ -76,9 +81,9 @@ const workspace = ref<Workspace | null>(null)
 const id = ref(Number(route.params.id))
 
 const modules = [
-  { key: 'locations', desc: 'locationsDesc' },
-  { key: 'tags', desc: 'tagsDesc' },
-  { key: 'items', desc: 'itemsDesc' },
+  { key: 'locations', desc: 'locationsDesc', ready: false },
+  { key: 'tags', desc: 'tagsDesc', ready: true },
+  { key: 'items', desc: 'itemsDesc', ready: false },
 ]
 
 async function load() {

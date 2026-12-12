@@ -54,6 +54,22 @@ func New(cfg config.Config, svc *service.Service, i18nSvc *bizI18n.Service, log 
 		authed.POST("/admin/users", h.createLocalUser)
 		authed.PATCH("/admin/users/:id", h.updateLocalUser)
 
+		authed.GET("/system/label-icons", h.builtinLabelIcons)
+
+		authed.GET("/workspaces/:id/label-types", h.listLabelTypes)
+		authed.POST("/workspaces/:id/label-types", h.createLabelType)
+		authed.PATCH("/workspaces/:id/label-types/:typeId", h.updateLabelType)
+		authed.DELETE("/workspaces/:id/label-types/:typeId", h.deleteLabelType)
+		authed.GET("/workspaces/:id/label-types/:typeId/labels", h.labelTree)
+		authed.POST("/workspaces/:id/label-types/:typeId/labels", h.createLabel)
+		authed.PATCH("/workspaces/:id/label-types/:typeId/labels/:labelId", h.updateLabel)
+		authed.DELETE("/workspaces/:id/label-types/:typeId/labels/:labelId", h.deleteLabel)
+
+		authed.GET("/workspaces/:id/label-icons", h.listLabelIcons)
+		authed.POST("/workspaces/:id/label-icons", h.uploadLabelIcon)
+		authed.GET("/workspaces/:id/label-icons/:iconId", h.getLabelIcon)
+		authed.DELETE("/workspaces/:id/label-icons/:iconId", h.deleteLabelIcon)
+
 		r.GET(prefix+"/healthz", h.health)
 	}
 

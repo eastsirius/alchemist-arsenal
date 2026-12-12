@@ -45,7 +45,7 @@ func New(cfg config.Config, log *slog.Logger) (*App, error) {
 		_ = database.Close(db)
 		return nil, err
 	}
-	svc := service.New(store.New(db), cfg, i18nSvc)
+	svc := service.New(store.New(db), cfg, i18nSvc, storage)
 	router := httpapi.New(cfg, svc, i18nSvc, log)
 	return &App{Config: cfg, DB: db, Router: router, Service: svc, Storage: storage}, nil
 }
