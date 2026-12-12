@@ -260,6 +260,14 @@ a {
   overflow-y: auto;
 }
 
+.class-dialog {
+  height: 88vh;
+}
+
+.class-dialog .el-dialog__body {
+  flex: 1 1 auto;
+}
+
 @media (max-width: 720px) {
   .page {
     padding: 16px;

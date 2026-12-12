@@ -511,6 +511,13 @@ func (s *Service) DeleteContainer(ctx context.Context, user *model.User, workspa
 		return err
 	}
 	ids := collectContainerSubtree(all, containerID)
+	itemCount, err := s.store.CountItemsByContainers(ctx, workspaceID, ids)
+	if err != nil {
+		return err
+	}
+	if itemCount > 0 {
+		return apperr.ContainerInUse
+	}
 	return s.store.DeleteContainers(ctx, workspaceID, ids)
 }
 

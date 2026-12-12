@@ -154,19 +154,39 @@ func (s *Store) SaveLabel(ctx context.Context, l *model.Label) error {
 	return nil
 }
 
+// LabelsByIDs 返回工作空间内指定 ID 的标签。
+func (s *Store) LabelsByIDs(ctx context.Context, workspaceID int64, ids []int64) ([]model.Label, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	var labels []model.Label
+	err := s.db.WithContext(ctx).
+		Where("workspace_id = ? AND id IN ?", workspaceID, ids).
+		Find(&labels).Error
+	return labels, err
+}
+
+// DeleteLabels 删除标签并清理物品类与标签的关联。
 func (s *Store) DeleteLabels(ctx context.Context, workspaceID int64, ids []int64) error {
 	if len(ids) == 0 {
 		return nil
 	}
-	return s.db.WithContext(ctx).
-		Where("workspace_id = ? AND id IN ?", workspaceID, ids).
-		Delete(&model.Label{}).Error
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("label_id IN ?", ids).Delete(&model.ItemClassTag{}).Error; err != nil {
+			return err
+		}
+		return tx.Where("workspace_id = ? AND id IN ?", workspaceID, ids).
+			Delete(&model.Label{}).Error
+	})
 }
 
-// DeleteLabelsAndType 在同一事务内删除标签集合与标签类型。
+// DeleteLabelsAndType 在同一事务内删除标签集合与标签类型，并清理物品类标签关联。
 func (s *Store) DeleteLabelsAndType(ctx context.Context, workspaceID, typeID int64, labelIDs []int64) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if len(labelIDs) > 0 {
+			if err := tx.Where("label_id IN ?", labelIDs).Delete(&model.ItemClassTag{}).Error; err != nil {
+				return err
+			}
 			if err := tx.Where("workspace_id = ? AND id IN ?", workspaceID, labelIDs).
 				Delete(&model.Label{}).Error; err != nil {
 				return err

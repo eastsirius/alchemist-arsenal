@@ -18,6 +18,7 @@ tags:
   - name: workspace
   - name: label
   - name: container
+  - name: item
   - name: admin
 
 paths:
@@ -931,6 +932,538 @@ paths:
         '409':
           $ref: '#/components/responses/Error'
 
+  /workspaces/{id}/item-classes:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      tags: [item]
+      summary: 物品类分页列表
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: show_deprecated
+          in: query
+          schema: { type: boolean, default: false }
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: page_size
+          in: query
+          schema: { type: integer, default: 20, maximum: 100 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemClassPage'
+    post:
+      tags: [item]
+      summary: 新建物品类（管理员及以上）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemClassInput'
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemClass'
+        '409':
+          $ref: '#/components/responses/Error'
+
+  /workspaces/{id}/item-classes/{classId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ClassId'
+    get:
+      tags: [item]
+      summary: 物品类详情（含附件）
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemClass'
+        '404':
+          $ref: '#/components/responses/Error'
+    patch:
+      tags: [item]
+      summary: 修改物品类（管理员及以上）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemClassPatch'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemClass'
+        '409':
+          $ref: '#/components/responses/Error'
+
+  /workspaces/{id}/item-classes/{classId}/deprecate:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ClassId'
+    post:
+      tags: [item]
+      summary: 废弃物品类（管理员及以上，可选备注）
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemDeprecateInput'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemClass'
+
+  /workspaces/{id}/item-classes/{classId}/restore:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ClassId'
+    post:
+      tags: [item]
+      summary: 恢复物品类（管理员及以上）
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemClass'
+
+  /workspaces/{id}/item-classes/{classId}/preview:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ClassId'
+    post:
+      tags: [item]
+      summary: 上传/替换物品类预览图（管理员及以上）
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '204':
+          description: 已上传
+        '400':
+          $ref: '#/components/responses/Error'
+    get:
+      tags: [item]
+      summary: 读取物品类预览图
+      responses:
+        '200':
+          description: 图片二进制
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/webp:
+              schema: { type: string, format: binary }
+        '304':
+          description: 未修改
+        '404':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags: [item]
+      summary: 删除物品类预览图（管理员及以上）
+      responses:
+        '204':
+          description: 已删除
+
+  /workspaces/{id}/item-classes/{classId}/attachments:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ClassId'
+    get:
+      tags: [item]
+      summary: 物品类附件列表
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Attachment'
+    post:
+      tags: [item]
+      summary: 上传内建附件（管理员及以上）
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                name:
+                  type: string
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: 已上传
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Attachment'
+        '400':
+          $ref: '#/components/responses/Error'
+
+  /workspaces/{id}/item-classes/{classId}/attachments/reference:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ClassId'
+    post:
+      tags: [item]
+      summary: 添加引用附件（管理员及以上）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, ref_path]
+              properties:
+                name: { type: string, maxLength: 255 }
+                ref_path: { type: string, maxLength: 1024 }
+      responses:
+        '201':
+          description: 已添加
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Attachment'
+
+  /workspaces/{id}/item-classes/{classId}/attachments/{attachmentId}/content:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ClassId'
+      - $ref: '#/components/parameters/ItemAttachmentId'
+    get:
+      tags: [item]
+      summary: 读取内建附件内容
+      parameters:
+        - name: download
+          in: query
+          schema: { type: string, enum: ['1'] }
+      responses:
+        '200':
+          description: 附件二进制
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '304':
+          description: 未修改
+        '404':
+          $ref: '#/components/responses/Error'
+
+  /workspaces/{id}/item-classes/{classId}/attachments/{attachmentId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ClassId'
+      - $ref: '#/components/parameters/ItemAttachmentId'
+    delete:
+      tags: [item]
+      summary: 删除附件（管理员及以上）
+      responses:
+        '204':
+          description: 已删除
+        '404':
+          $ref: '#/components/responses/Error'
+
+  /workspaces/{id}/item-classes/{classId}/logs:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ClassId'
+    get:
+      tags: [item]
+      summary: 物品类操作日志
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemLogPage'
+
+  /workspaces/{id}/items:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      tags: [item]
+      summary: 物品分页列表
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: show_deprecated
+          in: query
+          schema: { type: boolean, default: false }
+        - name: class_id
+          in: query
+          schema: { type: integer, format: int64 }
+        - name: container_id
+          in: query
+          schema: { type: integer, format: int64 }
+        - name: outbound_status
+          in: query
+          schema: { type: string, enum: [in_stock, out_stock] }
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: page_size
+          in: query
+          schema: { type: integer, default: 20, maximum: 100 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemPage'
+    post:
+      tags: [item]
+      summary: 从已有物品类批量新增物品（管理员及以上）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemCreateInput'
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Item'
+        '409':
+          $ref: '#/components/responses/Error'
+
+  /workspaces/{id}/items/with-class:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      tags: [item]
+      summary: 同时新建物品类与物品（管理员及以上）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemWithClassInput'
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemWithClassResult'
+        '409':
+          $ref: '#/components/responses/Error'
+
+  /workspaces/{id}/items/{itemId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ItemId'
+    get:
+      tags: [item]
+      summary: 物品详情
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '404':
+          $ref: '#/components/responses/Error'
+    patch:
+      tags: [item]
+      summary: 修改物品备注（管理员及以上）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                remark: { type: string, maxLength: 1024 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+
+  /workspaces/{id}/items/{itemId}/stock-in:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ItemId'
+    post:
+      tags: [item]
+      summary: 入库/变更容器（管理员及以上）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockInInput'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+
+  /workspaces/{id}/items/{itemId}/stock-out:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ItemId'
+    post:
+      tags: [item]
+      summary: 出库（管理员及以上，可选备注）
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemarkInput'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+
+  /workspaces/{id}/items/{itemId}/attach:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ItemId'
+    post:
+      tags: [item]
+      summary: 附属到目标物品（管理员及以上）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [target_item_id]
+              properties:
+                target_item_id: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '400':
+          $ref: '#/components/responses/Error'
+
+  /workspaces/{id}/items/{itemId}/detach:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ItemId'
+    post:
+      tags: [item]
+      summary: 取消附属并重设属性（管理员及以上）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DetachInput'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+
+  /workspaces/{id}/items/{itemId}/deprecate:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ItemId'
+    post:
+      tags: [item]
+      summary: 废弃物品（管理员及以上，可选备注）
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemarkInput'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+
+  /workspaces/{id}/items/{itemId}/restore:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ItemId'
+    post:
+      tags: [item]
+      summary: 恢复物品（管理员及以上）
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+
+  /workspaces/{id}/items/{itemId}/logs:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ItemId'
+    get:
+      tags: [item]
+      summary: 物品操作日志
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemLogPage'
+
 components:
   parameters:
     WorkspaceId:
@@ -977,6 +1510,27 @@ components:
         format: int64
     ContainerIconId:
       name: iconId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    ClassId:
+      name: classId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    ItemId:
+      name: itemId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    ItemAttachmentId:
+      name: attachmentId
       in: path
       required: true
       schema:
@@ -1486,3 +2040,310 @@ components:
         created_at:
           type: string
           format: date-time
+
+    TagView:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        type_id:
+          type: integer
+          format: int64
+        type_name:
+          type: string
+
+    Attachment:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        kind:
+          type: string
+          enum: [builtin, reference]
+        name:
+          type: string
+        mime:
+          type: string
+        size_bytes:
+          type: integer
+          format: int64
+        ref_path:
+          type: string
+        previewable:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+
+    ItemClass:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        workspace_id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        description:
+          type: string
+        detail_md:
+          type: string
+        unit_price_cents:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum: [normal, out_of_stock, deprecated]
+        item_count:
+          type: integer
+          format: int64
+        has_preview:
+          type: boolean
+        preview_updated_at:
+          type: string
+          format: date-time
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/TagView'
+        attachment_count:
+          type: integer
+          format: int64
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Attachment'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ItemClassInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 128 }
+        description: { type: string, maxLength: 1024 }
+        detail_md: { type: string, maxLength: 100000 }
+        unit_price_cents: { type: integer, format: int64, minimum: 0 }
+        status: { type: string, enum: [normal, out_of_stock] }
+        tag_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+
+    ItemClassPatch:
+      type: object
+      properties:
+        name: { type: string, maxLength: 128 }
+        description: { type: string, maxLength: 1024 }
+        detail_md: { type: string, maxLength: 100000 }
+        unit_price_cents: { type: integer, format: int64, minimum: 0 }
+        status: { type: string, enum: [normal, out_of_stock] }
+        tag_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+
+    ItemClassRef:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        status:
+          type: string
+        unit_price_cents:
+          type: integer
+          format: int64
+        has_preview:
+          type: boolean
+
+    ContainerRef:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        path:
+          type: string
+
+    ItemRef:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        uid:
+          type: string
+        remark:
+          type: string
+
+    Item:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        workspace_id:
+          type: integer
+          format: int64
+        uid:
+          type: string
+          description: 32 位无连字符 UUID
+        item_class:
+          $ref: '#/components/schemas/ItemClassRef'
+        remark:
+          type: string
+        status:
+          type: string
+          enum: [normal, deprecated]
+        display_status:
+          type: string
+          enum: [normal, attached, deprecated]
+        root_status:
+          type: string
+          enum: [normal, deprecated]
+        container:
+          $ref: '#/components/schemas/ContainerRef'
+        outbound_status:
+          type: string
+          enum: [in_stock, out_stock]
+        attached_to:
+          $ref: '#/components/schemas/ItemRef'
+        children_count:
+          type: integer
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ItemCreateInput:
+      type: object
+      required: [item_class_id, container_id]
+      properties:
+        item_class_id: { type: integer, format: int64 }
+        container_id: { type: integer, format: int64 }
+        quantity: { type: integer, minimum: 1, maximum: 100, default: 1 }
+        remark: { type: string, maxLength: 1024 }
+
+    ItemWithClassInput:
+      type: object
+      required: [class, container_id]
+      properties:
+        class:
+          $ref: '#/components/schemas/ItemClassInput'
+        container_id: { type: integer, format: int64 }
+        quantity: { type: integer, minimum: 1, maximum: 100, default: 1 }
+        remark: { type: string, maxLength: 1024 }
+
+    ItemWithClassResult:
+      type: object
+      properties:
+        class:
+          $ref: '#/components/schemas/ItemClass'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Item'
+
+    RemarkInput:
+      type: object
+      properties:
+        remark: { type: string, maxLength: 500 }
+
+    StockInInput:
+      type: object
+      required: [container_id]
+      properties:
+        container_id: { type: integer, format: int64 }
+
+    DetachInput:
+      type: object
+      required: [status, container_id, outbound_status]
+      properties:
+        status: { type: string, enum: [normal, deprecated] }
+        container_id: { type: integer, format: int64 }
+        outbound_status: { type: string, enum: [in_stock, out_stock] }
+
+    FieldChange:
+      type: object
+      properties:
+        field: { type: string }
+        old: {}
+        new: {}
+        changed: { type: boolean }
+        truncated: { type: boolean }
+
+    ItemLogActor:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        username: { type: string }
+        display_name: { type: string }
+
+    ItemLog:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        action:
+          type: string
+          enum: [create, update, stock_in, stock_out, attach, detach, deprecate, restore, preview_update, preview_delete, attachment_add, attachment_delete]
+        actor:
+          $ref: '#/components/schemas/ItemLogActor'
+        remark: { type: string }
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldChange'
+        created_at: { type: string, format: date-time }
+
+    ItemClassPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemClass'
+        total: { type: integer, format: int64 }
+        page: { type: integer }
+        page_size: { type: integer }
+
+    ItemPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Item'
+        total: { type: integer, format: int64 }
+        page: { type: integer }
+        page_size: { type: integer }
+
+    ItemLogPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemLog'
+        total: { type: integer, format: int64 }
+        page: { type: integer }
+        page_size: { type: integer }

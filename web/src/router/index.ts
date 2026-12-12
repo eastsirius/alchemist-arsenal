@@ -59,8 +59,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'workspaces/:id/items',
         name: 'workspace-items',
-        component: () => import('@/views/ModulePlaceholderView.vue'),
-        meta: { module: 'items' },
+        component: () => import('@/views/ItemsView.vue'),
       },
       { path: 'system', name: 'system', component: () => import('@/views/SystemSettingsView.vue') },
     ],

@@ -181,6 +181,141 @@ export interface ContainerPayload {
   parent_id: number
 }
 
+export interface PageResult<T> {
+  items: T[]
+  total: number
+  page: number
+  page_size: number
+}
+
+export interface TagView {
+  id: number
+  name: string
+  type_id: number
+  type_name: string
+}
+
+export interface Attachment {
+  id: number
+  kind: 'builtin' | 'reference'
+  name: string
+  mime: string
+  size_bytes: number
+  ref_path: string
+  previewable: boolean
+  created_at: string
+}
+
+export interface ItemClass {
+  id: number
+  workspace_id: number
+  name: string
+  description: string
+  detail_md?: string
+  unit_price_cents: number
+  status: string
+  item_count: number
+  has_preview: boolean
+  preview_updated_at: string
+  tags: TagView[]
+  attachment_count: number
+  attachments?: Attachment[]
+  created_at: string
+  updated_at: string
+}
+
+export interface ItemClassRef {
+  id: number
+  name: string
+  status: string
+  unit_price_cents: number
+  has_preview: boolean
+}
+
+export interface ItemContainerRef {
+  id: number
+  name: string
+  path: string
+}
+
+export interface ItemRef {
+  id: number
+  uid: string
+  remark: string
+}
+
+export interface Item {
+  id: number
+  workspace_id: number
+  uid: string
+  item_class: ItemClassRef
+  remark: string
+  status: string
+  display_status: string
+  root_status: string
+  container: ItemContainerRef | null
+  outbound_status: string
+  attached_to: ItemRef | null
+  children_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface FieldChange {
+  field: string
+  old?: unknown
+  new?: unknown
+  changed?: boolean
+  truncated?: boolean
+}
+
+export interface ItemLog {
+  id: number
+  action: string
+  actor: {
+    id: number
+    username: string
+    display_name: string
+  }
+  remark: string
+  changes: FieldChange[]
+  created_at: string
+}
+
+export interface ItemClassPayload {
+  name: string
+  description: string
+  detail_md: string
+  unit_price_cents: number
+  status: string
+  tag_ids: number[]
+}
+
+export interface ItemCreatePayload {
+  item_class_id: number
+  container_id: number
+  quantity: number
+  remark: string
+}
+
+export interface ItemWithClassPayload {
+  class: ItemClassPayload
+  container_id: number
+  quantity: number
+  remark: string
+}
+
+export interface ItemWithClassResult {
+  class: ItemClass
+  items: Item[]
+}
+
+export interface LabelGroup {
+  typeId: number
+  typeName: string
+  labels: { id: number; name: string }[]
+}
+
 export interface LabelTypePayload {
   name: string
   description: string

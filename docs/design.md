@@ -105,7 +105,7 @@
 
 - **收纳容器**：已实现。工作空间下可管理货柜类型（名称、描述、内置/上传图标），容器为树形结构（名称、描述、类型），支持任意类型嵌套、移动整棵子树、级联删除；删除类型要求其下没有容器。新建工作空间自动创建柜子、箱子、抽屉、架子、收纳盒、其他六个内置类型。
 - **标签管理**：已实现。工作空间下可有多个标签类型（名称、描述），每个类型下为树形标签（名称、描述、图标，支持子标签）；图标支持内置图标与用户上传（PNG/JPEG/WebP，≤512KB）。标签与标签类型均按工作空间隔离，成员只读，管理员及以上可管理，删除采用级联策略。
-- **物品管理**：仍为“功能建设中”占位页，路由命名空间已预留。
+- **物品管理**：已实现。物品类维护型号信息（名称、描述、Markdown 详情、预览图、标签、单价、附件、状态），物品为具体实例（UID、备注、状态、容器、附属关系、出库状态）。支持批量新增、入库/出库、链式附属与取消附属、废弃/恢复，并记录操作日志；物品与物品类不提供删除，只能废弃。
 
 ## 七、超级管理员模式
 
@@ -136,13 +136,22 @@
 | `container_types` | id、workspace_id、name、description、icon_kind、icon_builtin、icon_id、sort_order、时间戳 |
 | `containers` | id、workspace_id、container_type_id、parent_id、name、description、sort_order、时间戳 |
 | `container_icons` | id、workspace_id、object_key、mime、size_bytes、original_name、created_by、created_at |
+| `item_classes` | id、workspace_id、name、description、detail_md、unit_price_cents、status、preview_key、preview_mime、preview_size、时间戳 |
+| `item_class_tags` | id、workspace_id、item_class_id、label_id |
+| `item_class_attachments` | id、workspace_id、item_class_id、kind、name、object_key、mime、size_bytes、ref_path、created_by、created_at |
+| `items` | id、workspace_id、uid、item_class_id、remark、status、container_id、outbound_status、attached_to_item_id、时间戳 |
+| `item_logs` | id、workspace_id、entity_type、entity_id、action、actor_user_id、actor_username、actor_display_name、remark、changes_json、created_at |
 
 - `users` 上 `(auth_source, username)` 与 `(auth_source, external_uid)` 唯一
 - `label_types` 上 `(workspace_id, name)` 唯一
 - `labels` 上 `(label_type_id, parent_id, name)` 唯一，`parent_id=0` 表示类型下的根标签
 - `container_types` 上 `(workspace_id, name)` 唯一
 - `containers` 上 `(workspace_id, parent_id, name)` 唯一，`parent_id=0` 表示根容器
-- 上传图标的对象存于对象存储，`label_icons` / `container_icons` 仅保存元数据与对象 key
+- `item_classes` 上 `(workspace_id, name)` 唯一
+- `items.uid` 全局唯一，为 32 位无连字符 UUID
+- `item_class_tags` 上 `(item_class_id, label_id)` 唯一，标签删除时自动清理
+- `item_logs` 为追加式日志，记录操作者快照与字段变更
+- 上传图标/预览图/附件的对象存于对象存储，对应表仅保存元数据与对象 key
 - 超级管理员模式无数据库表
 
 ## 十、接口概览
@@ -160,6 +169,10 @@
 - 货柜类型：`GET/POST /workspaces/{id}/container-types`、`PATCH/DELETE /workspaces/{id}/container-types/{typeId}`
 - 容器：`GET/POST /workspaces/{id}/containers`、`PATCH/DELETE /workspaces/{id}/containers/{containerId}`、`POST /workspaces/{id}/containers/{containerId}/move`
 - 货柜类型图标：`GET/POST /workspaces/{id}/container-icons`、`GET/DELETE /workspaces/{id}/container-icons/{iconId}`、`GET /system/container-icons`
+- 物品类：`GET/POST /workspaces/{id}/item-classes`、`GET/PATCH /workspaces/{id}/item-classes/{classId}`、`POST .../deprecate|restore`
+- 物品类附件与预览图：`GET/POST /workspaces/{id}/item-classes/{classId}/attachments`、`POST .../attachments/reference`、`GET/DELETE .../attachments/{attachmentId}`、`POST/GET/DELETE .../preview`
+- 物品：`GET/POST /workspaces/{id}/items`、`POST /workspaces/{id}/items/with-class`、`GET/PATCH /workspaces/{id}/items/{itemId}`、`POST .../stock-in|stock-out|attach|detach|deprecate|restore`
+- 操作日志：`GET /workspaces/{id}/items/{itemId}/logs`、`GET /workspaces/{id}/item-classes/{classId}/logs`
 - 账号管理（仅 B/S）：`GET/POST /admin/users`、`PATCH /admin/users/{id}`
 - 健康检查：`GET /healthz`
 
@@ -188,9 +201,9 @@
 
 ## 十三、后续扩展
 
-- 物品模块
-- 容器/标签手动排序、拖拽排序（数据表已预留 `sort_order`）
-- 容器与物品关联、标签与物品关联
+- 容器/标签/物品类手动排序、拖拽排序（数据表已预留 `sort_order`）
+- 物品直接关联标签（当前通过物品类标签间接标注）
+- 出入库流水报表、条码/二维码生成、批量导入导出
 - 军火库删除与退出
 - 分享链接/二维码
 - 审计日志

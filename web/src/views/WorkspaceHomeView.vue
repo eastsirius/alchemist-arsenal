@@ -83,7 +83,7 @@ const id = ref(Number(route.params.id))
 const modules = [
   { key: 'containers', desc: 'containersDesc', ready: true },
   { key: 'tags', desc: 'tagsDesc', ready: true },
-  { key: 'items', desc: 'itemsDesc', ready: false },
+  { key: 'items', desc: 'itemsDesc', ready: true },
 ]
 
 async function load() {
