@@ -49,7 +49,14 @@ cd /mnt/d/workspace/workspace-fnos/alchemist-arsenal
 
 默认使用 `docker.m.daocloud.io` 镜像源，可通过 `NODE_IMAGE`、`GO_IMAGE`、`RUNTIME_IMAGE` 覆盖。脚本会同时导出 `bin/alchemist-arsenal-<version>.tar`。
 
-镜像名默认 `alchemist-arsenal:0.1.0-0`，可用 `ARSENAL_IMAGE` 覆盖。
+镜像名默认 `ghcr.io/eastsirius/alchemist-arsenal:0.1.0-0`，可用 `ARSENAL_IMAGE` 覆盖。
+
+发布到镜像仓库：
+
+```bash
+docker login ghcr.io
+docker push ghcr.io/eastsirius/alchemist-arsenal:0.1.0-0
+```
 
 ### 2. 启动
 
@@ -145,7 +152,7 @@ appcenter-cli install-fpk alchemist-arsenal-0.1.0-0.fpk
 
 也可以直接通过应用中心界面安装 `.fpk`。
 
-> 当前 compose 使用本地镜像名 `alchemist-arsenal:0.1.0-0`。如果镜像来自仓库，请在 `deploy/fnos/app/docker/docker-compose.yaml` 中修改 `ARSENAL_IMAGE` 默认值，或在飞牛设备上预先 `docker load` 本地镜像。
+> 默认镜像为 `ghcr.io/eastsirius/alchemist-arsenal:0.1.0-0`。设备可联网拉取时直接安装；离线环境可先 `docker load` 构建脚本导出的 tar 包，或通过 `ARSENAL_IMAGE` 覆盖镜像地址。
 
 ### 3. 访问
 
@@ -169,7 +176,7 @@ appcenter-cli install-fpk alchemist-arsenal-0.1.0-0.fpk
 ```bash
 appcenter-cli stop alchemist-arsenal
 appcenter-cli uninstall alchemist-arsenal   # 以设备实际命令为准
-docker rmi alchemist-arsenal:0.1.0-0
+docker rmi ghcr.io/eastsirius/alchemist-arsenal:0.1.0-0
 rm -f /vol1/devel/alchemist-arsenal-0.1.0-0.fpk
 rm -f /vol1/devel/alchemist-arsenal-0.1.0-0.tar
 ```

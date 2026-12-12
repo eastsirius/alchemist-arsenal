@@ -208,7 +208,7 @@
 
 - 应用版本 `0.1.0-0`
 - `fnpack` 仅支持 `x.y.z[-整数]`，当前版本 `0.1.0-0` 直接兼容
-- 镜像仓库地址暂留空，确认后通过 `ARSENAL_IMAGE` 或 compose 默认值补充
+- 镜像地址：`ghcr.io/eastsirius/alchemist-arsenal`，版本标签 `0.1.0-0`
 
 ## 十三、后续扩展
 

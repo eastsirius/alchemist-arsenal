@@ -8,7 +8,7 @@ source "$SCRIPT_DIR/env.sh"
 
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION")"
-IMAGE="${ARSENAL_IMAGE:-alchemist-arsenal:$VERSION}"
+IMAGE="${ARSENAL_IMAGE:-ghcr.io/eastsirius/alchemist-arsenal:$VERSION}"
 
 NODE_IMAGE="${NODE_IMAGE:-docker.m.daocloud.io/library/node:24-alpine}"
 GO_IMAGE="${GO_IMAGE:-docker.m.daocloud.io/library/golang:1.26-alpine}"

@@ -80,7 +80,7 @@ docker compose --env-file deploy/bs/.env -f deploy/bs/docker-compose.yaml up -d
 
 使用独立版 Compose 时，可将 `docker compose` 替换为 `docker-compose`。
 
-镜像名称通过 `ARSENAL_IMAGE` 指定；配置项见 `deploy/bs/.env.example`。
+镜像名称通过 `ARSENAL_IMAGE` 指定，默认 `ghcr.io/eastsirius/alchemist-arsenal:0.1.0-0`；配置项见 `deploy/bs/.env.example`。
 
 需要 PostgreSQL + RustFS 独立组件部署时，使用 `deploy/bs/docker-compose.rustfs.yaml`，配套配置见 `deploy/bs/.env.rustfs.example`。
 
@@ -107,7 +107,7 @@ appcenter-cli install-fpk alchemist-arsenal-0.1.0-0.fpk
 
 应用通过飞牛统一网关访问，入口为 `/app/alchemist-arsenal`。网关会透传 `X-Trim-Userid`、`X-Trim-Username`、`X-Trim-Isadmin` 请求头，应用据此关联飞牛用户。
 
-> 镜像仓库地址暂未确定。当前 compose 使用本地镜像名 `alchemist-arsenal:0.1.0-0`，确认仓库后修改 `ARSENAL_IMAGE` 或 compose 默认值即可。
+> 镜像地址为 `ghcr.io/eastsirius/alchemist-arsenal`，版本标签 `0.1.0-0`。构建后可执行 `docker push ghcr.io/eastsirius/alchemist-arsenal:0.1.0-0` 发布（需先 `docker login ghcr.io`）。
 
 ## 配置项
 
