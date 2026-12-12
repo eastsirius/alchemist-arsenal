@@ -74,6 +74,49 @@ docker compose -f deploy/bs/docker-compose.yaml up -d
 
 切换后重启容器生效；数据库迁移在启动时自动执行。
 
+### 5. 独立组件示例：PostgreSQL + RustFS
+
+`deploy/bs/docker-compose.rustfs.yaml` 提供“应用 + PostgreSQL + RustFS”的独立组件部署示例，对象存储通过 S3 协议访问。
+
+```bash
+cp deploy/bs/.env.rustfs.example deploy/bs/.env.rustfs
+# 修改 POSTGRES_PASSWORD、RUSTFS_SECRET_KEY 等配置
+docker compose --env-file deploy/bs/.env.rustfs -f deploy/bs/docker-compose.rustfs.yaml up -d
+```
+
+若使用独立版 Compose，可将 `docker compose` 替换为 `docker-compose`。
+
+| 服务 | 说明 | 默认端口 |
+|---|---|---|
+| `alchemist-arsenal` | 应用（`DB_DRIVER=postgres`、`OBJECT_STORE=s3`） | `8080` |
+| `postgres` | PostgreSQL 17，数据卷 `postgres-data` | 仅容器网络 |
+| `rustfs` | RustFS 1.0.7，S3 API / 控制台 | `9000` / `9001` |
+| `bucket-init` | 等待 RustFS 就绪并幂等创建 `S3_BUCKET` | — |
+
+启动顺序由 `depends_on` 保证：PostgreSQL/RustFS 健康后执行桶初始化，桶创建成功后再启动应用。
+
+常用操作：
+
+```bash
+# 查看状态与日志
+docker compose -f deploy/bs/docker-compose.rustfs.yaml ps
+docker compose -f deploy/bs/docker-compose.rustfs.yaml logs -f alchemist-arsenal
+
+# 停止（保留数据）
+docker compose -f deploy/bs/docker-compose.rustfs.yaml down
+
+# 停止并删除数据卷（不可恢复）
+docker compose -f deploy/bs/docker-compose.rustfs.yaml down -v
+```
+
+说明：
+
+- 数据持久化在命名卷 `postgres-data`、`rustfs-data` 与 `arsenal-data` 中
+- 生产环境必须替换示例凭据；`POSTGRES_PASSWORD` 会拼入 `DB_DSN`，请使用 URL 安全字符或做百分号编码
+- 通过 HTTPS 访问时设置 `COOKIE_SECURE=true`
+- RustFS 控制台地址为 `http://<host>:9001`，S3 客户端使用 `http://<host>:9000`
+- 当前示例基于 `postgres:17-alpine`、`rustfs/rustfs:1.0.7` 验证通过
+
 ## 三、飞牛应用部署
 
 ### 1. 构建镜像与应用包

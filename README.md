@@ -78,6 +78,8 @@ docker compose -f deploy/bs/docker-compose.yaml up -d
 
 镜像名称通过 `ARSENAL_IMAGE` 指定；配置项见 `deploy/bs/.env.example`。
 
+需要 PostgreSQL + RustFS 独立组件部署时，使用 `deploy/bs/docker-compose.rustfs.yaml`，配套配置见 `deploy/bs/.env.rustfs.example`。
+
 ### 2. 飞牛应用模式
 
 1. 构建镜像并导出 tar：
