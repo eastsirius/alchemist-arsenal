@@ -47,7 +47,16 @@ cd /mnt/d/workspace/workspace-fnos/alchemist-arsenal
 ./scripts/build-image.sh
 ```
 
-默认使用 `docker.m.daocloud.io` 镜像源，可通过 `NODE_IMAGE`、`GO_IMAGE`、`RUNTIME_IMAGE` 覆盖。脚本会同时导出 `bin/alchemist-arsenal-<version>.tar`。
+默认使用 `docker.m.daocloud.io` 镜像源，可通过 `NODE_IMAGE`、`GO_IMAGE`、`RUNTIME_IMAGE` 覆盖。脚本会导出 `bin/alchemist-arsenal-<version>.tar`。
+
+APK 不打包进镜像。部署时准备宿主机目录：
+
+```bash
+mkdir -p downloads
+cp dist/alchemist-arsenal-0.2.0-0-debug.apk downloads/alchemist-arsenal.apk
+```
+
+Compose 会通过 `ARSENAL_DOWNLOADS_DIR`（默认 `./downloads`）只读挂载到容器的 `/data/downloads`。文件不存在时「下载 APP」入口自动隐藏。
 
 镜像名默认 `ghcr.io/eastsirius/alchemist-arsenal:0.2.0-0`，可用 `ARSENAL_IMAGE` 覆盖。
 
@@ -229,6 +238,7 @@ sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-37.0" 
 | `LOG_FORMAT` | `json` | `json` / `text` |
 | `I18N_DEFAULT` | `zh-CN` | 默认语言 |
 | `SERVER_NAME` | `炼金术士的军火库` | 服务器显示名称 |
+| `APP_APK_PATH` | `/data/downloads/alchemist-arsenal.apk` | 内建 APK 路径；Web 端「下载 APP」由该文件提供 |
 | `CORS_ALLOWED_ORIGINS` | Capacitor 默认来源 + 本地开发来源 | APP 访问标准部署时允许的来源，逗号分隔 |
 | `ARSENAL_CONFIG` | 空 | 可选 YAML 配置文件 |
 | `DEV_FNOS_HTTP_ADDR` | 空 | 仅开发用：飞牛模式下额外监听 TCP，便于本地调试 |

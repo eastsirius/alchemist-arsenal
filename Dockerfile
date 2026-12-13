@@ -32,7 +32,8 @@ RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
 ENV DATA_DIR=/data \
     APP_MODE=standalone \
-    HTTP_ADDR=:8080
+    HTTP_ADDR=:8080 \
+    APP_APK_PATH=/data/downloads/alchemist-arsenal.apk
 EXPOSE 8080
 VOLUME ["/data"]
 

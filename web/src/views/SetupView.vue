@@ -17,6 +17,9 @@
         <el-button type="primary" native-type="submit" :loading="loading" style="width: 100%">
           {{ t('auth.setup') }}
         </el-button>
+        <el-button v-if="isAppBuild" text style="width: 100%; margin-top: 12px" @click="goServers">
+          {{ t('server.manage') }}
+        </el-button>
       </el-form>
     </div>
   </div>
@@ -32,6 +35,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useServerStore } from '@/stores/server'
 import { errorMessage, isBearerMode } from '@/api/client'
+import { isAppBuild } from '@/platform/target'
 import type { Me } from '@/api/types'
 
 const { t } = useI18n()
@@ -45,6 +49,10 @@ const password = ref('')
 const confirm = ref('')
 const displayName = ref('')
 const loading = ref(false)
+
+function goServers() {
+  router.push({ name: 'app-servers' })
+}
 
 async function submit() {
   if (password.value.length < 8) {

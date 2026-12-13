@@ -167,6 +167,7 @@ async function appGuard(to: import('vue-router').RouteLocationNormalized) {
     try {
       await app.loadPublicInfo(true)
     } catch {
+      if (to.name === 'server-login') return true
       return {
         name: 'server-login',
         params: { id: server.activeId },
@@ -179,6 +180,9 @@ async function appGuard(to: import('vue-router').RouteLocationNormalized) {
   }
   if (app.setupRequired) {
     return to.name === 'setup' ? true : { name: 'setup' }
+  }
+  if (to.name === 'server-login') {
+    return true
   }
   if (to.name === 'setup') {
     return { name: 'workspaces' }

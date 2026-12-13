@@ -38,9 +38,10 @@
         </el-button>
       </el-form>
 
-      <button class="switch-server" type="button" @click="switchServer">
-        {{ t('server.switchServer') }}
-      </button>
+      <el-button class="switch-server" @click="switchServer">
+        <el-icon style="margin-right: 4px"><Switch /></el-icon>
+        {{ t('server.manage') }}
+      </el-button>
     </div>
   </div>
 </template>
@@ -49,7 +50,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ArrowLeft, Moon, Sunny } from '@element-plus/icons-vue'
+import { ArrowLeft, Moon, Sunny, Switch } from '@element-plus/icons-vue'
 import type { Me } from '@/api/types'
 import { errorMessage } from '@/api/client'
 import { useAppStore } from '@/stores/app'
@@ -176,18 +177,7 @@ function switchServer() {
 }
 
 .switch-server {
-  display: block;
   width: 100%;
-  margin-top: 18px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text-3);
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.switch-server:hover {
-  color: var(--brass);
+  margin-top: 16px;
 }
 </style>

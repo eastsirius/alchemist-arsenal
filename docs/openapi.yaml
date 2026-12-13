@@ -1702,6 +1702,9 @@ components:
           example: alchemist-arsenal
         server_name:
           type: string
+        app_download_url:
+          type: string
+          description: 相对下载路径；为空表示服务器未内置 APK
         version:
           type: string
         mode:

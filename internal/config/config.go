@@ -45,6 +45,7 @@ type Config struct {
 	LogFormat          string        `yaml:"log_format"`
 	I18nDefault        string        `yaml:"i18n_default"`
 	ServerName         string        `yaml:"server_name"`
+	AppAPKPath         string        `yaml:"app_apk_path"`
 	CORSAllowedOrigins []string      `yaml:"cors_allowed_origins"`
 	DevFnOSHTTP        string        `yaml:"dev_fnos_http_addr"`
 }
@@ -66,6 +67,7 @@ func Defaults() Config {
 		LogFormat:          "json",
 		I18nDefault:        "zh-CN",
 		ServerName:         "炼金术士的军火库",
+		AppAPKPath:         "/data/downloads/alchemist-arsenal.apk",
 		CORSAllowedOrigins: []string{"https://localhost", "http://localhost", "capacitor://localhost"},
 	}
 }
@@ -163,6 +165,7 @@ func applyEnv(c *Config) {
 	setString(&c.LogFormat, "LOG_FORMAT")
 	setString(&c.I18nDefault, "I18N_DEFAULT")
 	setString(&c.ServerName, "SERVER_NAME")
+	setString(&c.AppAPKPath, "APP_APK_PATH")
 	setStringList(&c.CORSAllowedOrigins, "CORS_ALLOWED_ORIGINS")
 	setString(&c.DevFnOSHTTP, "DEV_FNOS_HTTP_ADDR")
 	setBool(&c.S3.UseSSL, "S3_USE_SSL")

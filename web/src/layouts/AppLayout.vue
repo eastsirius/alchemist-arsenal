@@ -116,9 +116,15 @@
             <span class="server-dot"></span>
             {{ server.activeServer?.name || t('nav.servers') }}
           </button>
-          <button class="icon-btn" type="button" :aria-label="t('nav.theme')" @click="theme.toggle()">
-            <el-icon><Moon v-if="theme.dark" /><Sunny v-else /></el-icon>
-          </button>
+          <el-tooltip :content="themeTooltip" placement="bottom">
+            <button class="icon-btn" type="button" :aria-label="themeTooltip" @click="theme.cycle()">
+              <el-icon>
+                <Monitor v-if="theme.mode === 'system'" />
+                <Moon v-else-if="theme.mode === 'dark'" />
+                <Sunny v-else />
+              </el-icon>
+            </button>
+          </el-tooltip>
           <el-dropdown trigger="click" @command="onCommand">
             <button class="shell-user" type="button">
               <span class="avatar" style="width: 26px; height: 26px">{{ initial }}</span>
@@ -129,9 +135,10 @@
               <el-dropdown-menu>
                 <el-dropdown-item command="system">{{ t('nav.system') }}</el-dropdown-item>
                 <el-dropdown-item command="servers" v-if="isApp">{{ t('nav.servers') }}</el-dropdown-item>
-                <el-dropdown-item command="theme-system" divided>{{ t('nav.themeSystem') }}</el-dropdown-item>
-                <el-dropdown-item command="theme-light">{{ t('nav.themeLight') }}</el-dropdown-item>
-                <el-dropdown-item command="theme-dark">{{ t('nav.themeDark') }}</el-dropdown-item>
+                <el-dropdown-item v-if="!isApp && app.appDownloadUrl" command="download" divided>
+                  {{ t('nav.downloadApp') }}
+                </el-dropdown-item>
+                <el-dropdown-item command="about">{{ t('nav.about') }}</el-dropdown-item>
                 <el-dropdown-item v-if="canLogout" command="logout" divided>{{ t('nav.logout') }}</el-dropdown-item>
               </el-dropdown-menu>
             </template>
@@ -313,6 +320,47 @@
   </div>
 
   <WorkspaceCreateDialog v-model="createOpen" @created="onWorkspaceCreated" />
+
+  <el-dialog v-model="aboutOpen" :title="t('about.title')" width="460px" class="arsenal-dialog">
+    <div class="about-brand">
+      <span class="brand-mark">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M16 5l7 11-7 11-7-11z" fill="currentColor"></path>
+          <circle cx="16" cy="16" r="2.4" fill="var(--brass)"></circle>
+        </svg>
+      </span>
+      <div>
+        <b>{{ t('app.title') }}</b>
+        <span>v{{ app.version || '0.2.0' }}</span>
+      </div>
+    </div>
+    <p class="about-desc">{{ t('about.description') }}</p>
+    <dl class="about-meta">
+      <div>
+        <dt>{{ t('about.server') }}</dt>
+        <dd>{{ app.serverName }}</dd>
+      </div>
+      <div>
+        <dt>{{ t('about.mode') }}</dt>
+        <dd>{{ appModeLabel }}</dd>
+      </div>
+      <div>
+        <dt>{{ t('about.version') }}</dt>
+        <dd>{{ app.version || '—' }}</dd>
+      </div>
+      <div>
+        <dt>{{ t('about.repo') }}</dt>
+        <dd>
+          <a href="https://gitee.com/eastsirius/alchemist-arsenal" target="_blank" rel="noopener noreferrer">
+            gitee.com/eastsirius/alchemist-arsenal
+          </a>
+        </dd>
+      </div>
+    </dl>
+    <template #footer>
+      <el-button @click="aboutOpen = false">{{ t('common.close') }}</el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <script setup lang="ts">
@@ -328,6 +376,7 @@ import {
   FolderOpened,
   Grid,
   Menu,
+  Monitor,
   Moon,
   Plus,
   PriceTag,
@@ -342,6 +391,7 @@ import { useServerStore } from '@/stores/server'
 import { useThemeStore, type ThemeMode } from '@/stores/theme'
 import { useWorkspaceStore } from '@/stores/workspace'
 import WorkspaceCreateDialog from '@/components/workspace/WorkspaceCreateDialog.vue'
+import { appBase } from '@/api/client'
 import { useLayout } from '@/platform/layout'
 import { isAppBuild } from '@/platform/target'
 
@@ -358,6 +408,7 @@ const { isMobile } = useLayout()
 const drawerOpen = ref(false)
 const wsMenuVisible = ref(false)
 const createOpen = ref(false)
+const aboutOpen = ref(false)
 const isApp = isAppBuild
 
 const id = computed(() => String(route.params.id ?? ''))
@@ -380,6 +431,18 @@ const initial = computed(() => {
   const name = auth.user?.display_name || auth.user?.username || '?'
   return name.slice(0, 1).toUpperCase()
 })
+
+const themeModeLabel = computed(() => {
+  if (theme.mode === 'system') return t('nav.themeSystem')
+  if (theme.mode === 'light') return t('nav.themeLight')
+  return t('nav.themeDark')
+})
+
+const themeTooltip = computed(() => `${t('nav.theme')}：${themeModeLabel.value}`)
+
+const appModeLabel = computed(() =>
+  app.mode === 'fnos' ? t('system.modeFnos') : t('system.modeStandalone'),
+)
 
 const roleLabel = computed(() => {
   const role = currentWorkspace.value?.my_role
@@ -495,16 +558,16 @@ async function onCommand(command: string) {
     router.push({ name: 'app-servers' })
     return
   }
-  if (command === 'theme-system') {
-    theme.setMode('system')
+  if (command === 'download') {
+    const url = app.appDownloadUrl
+    if (url) {
+      const target = /^https?:\/\//i.test(url) ? url : `${appBase()}${url.replace(/^\/+/, '')}`
+      window.open(target, '_blank', 'noopener,noreferrer')
+    }
     return
   }
-  if (command === 'theme-light') {
-    theme.setMode('light')
-    return
-  }
-  if (command === 'theme-dark') {
-    theme.setMode('dark')
+  if (command === 'about') {
+    aboutOpen.value = true
     return
   }
   if (command === 'logout') {
@@ -514,6 +577,72 @@ async function onCommand(command: string) {
 </script>
 
 <style scoped>
+.about-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.about-brand b {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.about-brand span {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+
+.about-desc {
+  margin: 16px 0;
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.8;
+}
+
+.about-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+}
+
+.about-meta > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.about-meta > div:last-child {
+  border-bottom: 0;
+}
+
+.about-meta dt {
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.about-meta dd {
+  margin: 0;
+  font-size: 12px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.about-meta a {
+  color: var(--brass);
+}
+
 .server-chip {
   display: inline-flex;
   align-items: center;

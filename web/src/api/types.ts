@@ -3,6 +3,7 @@ export type AppMode = 'standalone' | 'fnos'
 export interface PublicInfo {
   app: string
   server_name: string
+  app_download_url: string
   version: string
   mode: AppMode
   app_auth: boolean

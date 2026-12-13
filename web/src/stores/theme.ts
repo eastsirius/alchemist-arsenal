@@ -47,6 +47,11 @@ export const useThemeStore = defineStore('theme', {
     toggle() {
       this.setMode(this.dark ? 'light' : 'dark')
     },
+    cycle() {
+      const order: ThemeMode[] = ['system', 'light', 'dark']
+      const index = order.indexOf(this.mode)
+      this.setMode(order[(index + 1) % order.length])
+    },
     apply() {
       if (typeof document === 'undefined') return
       const dark = this.dark

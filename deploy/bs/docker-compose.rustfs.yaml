@@ -99,6 +99,7 @@ services:
       TZ: ${TZ:-Asia/Shanghai}
     volumes:
       - arsenal-data:/data
+      - "${ARSENAL_DOWNLOADS_DIR:-./downloads}:/data/downloads:ro"
     networks:
       - arsenal
 

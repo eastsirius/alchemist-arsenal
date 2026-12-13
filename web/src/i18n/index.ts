@@ -64,6 +64,9 @@ const messages = {
       themeDark: '深色',
       servers: '服务器管理',
       switchServer: '切换服务器',
+      manage: '服务器管理',
+      downloadApp: '下载 APP',
+      about: '关于',
     },
     auth: {
       loginTitle: '登录',
@@ -462,6 +465,7 @@ const messages = {
       password: '密码',
       login: '登录',
       switchServer: '切换服务器',
+      manage: '服务器管理',
       unreachable: '无法连接服务器',
       detected: '识别为{kind}',
       typeRequired: '请填写服务器名称和地址',
@@ -484,6 +488,14 @@ const messages = {
       itemUnit: '件',
       unit: '个',
       personUnit: '人',
+    },
+    about: {
+      title: '关于',
+      description: '一款支持多用户、多工作空间分享的物品管理应用。',
+      server: '服务器',
+      mode: '部署模式',
+      version: '应用版本',
+      repo: '代码仓库',
     },
     role: {
       super_admin: '超级管理员',
