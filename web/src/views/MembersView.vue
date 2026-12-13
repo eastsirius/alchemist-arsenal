@@ -15,7 +15,6 @@
           <p class="page-subtitle" style="margin: 6px 0 0">{{ workspace.name }}</p>
         </div>
         <div class="toolbar-spacer" />
-        <el-button @click="router.push({ name: 'workspace', params: { id } })">{{ t('common.back') }}</el-button>
       </div>
 
       <div class="section-card">

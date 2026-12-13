@@ -1,81 +1,390 @@
 <template>
-  <div class="app-layout">
-    <header class="layout-header">
-      <router-link class="brand" :to="{ name: 'workspaces' }">
-        <span class="brand-mark">A</span>
-        <span class="brand-title">{{ t('app.title') }}</span>
+  <!-- 桌面 -->
+  <div v-if="!isMobile" class="shell">
+    <aside class="shell-sidebar">
+      <router-link class="shell-brand" :to="{ name: 'workspaces' }">
+        <span class="brand-mark">
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M16 5l7 11-7 11-7-11z" fill="currentColor"></path>
+            <circle cx="16" cy="16" r="2.4" fill="var(--brass)"></circle>
+          </svg>
+        </span>
+        <span>
+          <b>{{ t('app.title') }}</b>
+          <span>v{{ app.version || '0.2.0' }}</span>
+        </span>
       </router-link>
 
-      <div v-if="auth.loaded" class="desktop-only" style="min-width: 200px">
+      <el-select
+        v-if="inWorkspace"
+        :model-value="currentWorkspaceId"
+        :placeholder="t('nav.switchWorkspace')"
+        filterable
+        style="width: 100%"
+        @change="onWorkspaceChange"
+      >
+        <el-option v-for="ws in workspaces.list" :key="ws.id" :label="ws.name" :value="ws.id" />
+      </el-select>
+
+      <nav class="shell-nav">
+        <router-link :to="{ name: 'workspaces' }" :class="{ active: route.name === 'workspaces' }">
+          <el-icon><House /></el-icon>
+          {{ t('nav.workspaces') }}
+        </router-link>
+
+        <template v-if="inWorkspace">
+          <router-link
+            :to="{ name: 'workspace', params: { id } }"
+            :class="{ active: route.name === 'workspace' }"
+          >
+            <el-icon><Grid /></el-icon>
+            {{ t('nav.overview') }}
+          </router-link>
+          <router-link
+            :to="{ name: 'workspace-items', params: { id } }"
+            :class="{ active: String(route.name).startsWith('workspace-items') }"
+          >
+            <el-icon><Box /></el-icon>
+            {{ t('nav.items') }}
+          </router-link>
+          <router-link
+            :to="{ name: 'workspace-tags', params: { id } }"
+            :class="{ active: route.name === 'workspace-tags' }"
+          >
+            <el-icon><PriceTag /></el-icon>
+            {{ t('nav.tags') }}
+          </router-link>
+          <router-link
+            :to="{ name: 'workspace-containers', params: { id } }"
+            :class="{ active: route.name === 'workspace-containers' }"
+          >
+            <el-icon><FolderOpened /></el-icon>
+            {{ t('nav.containers') }}
+          </router-link>
+          <router-link
+            :to="{ name: 'workspace-members', params: { id } }"
+            :class="{ active: route.name === 'workspace-members' }"
+          >
+            <el-icon><User /></el-icon>
+            {{ t('nav.members') }}
+          </router-link>
+          <router-link
+            :to="{ name: 'workspace-settings', params: { id } }"
+            :class="{ active: route.name === 'workspace-settings' }"
+          >
+            <el-icon><Setting /></el-icon>
+            {{ t('nav.settings') }}
+          </router-link>
+        </template>
+      </nav>
+
+      <div class="shell-side-foot">
+        <span class="avatar">{{ initial }}</span>
+        <div style="min-width: 0">
+          <b>{{ auth.user?.display_name || auth.user?.username }}</b>
+          <span>{{ roleLabel }}</span>
+        </div>
+      </div>
+    </aside>
+
+    <div class="shell-main">
+      <header class="shell-topbar">
+        <div class="shell-crumbs">
+          <span v-if="currentWorkspace">{{ currentWorkspace.name }}</span>
+          <span v-if="currentWorkspace">/</span>
+          <b>{{ pageTitle }}</b>
+        </div>
+        <div class="shell-top-actions">
+          <button v-if="isApp" class="server-chip" type="button" @click="openServers">
+            <span class="server-dot"></span>
+            {{ server.activeServer?.name || t('nav.servers') }}
+          </button>
+          <button class="icon-btn" type="button" :aria-label="t('nav.theme')" @click="theme.toggle()">
+            <el-icon><Moon v-if="theme.dark" /><Sunny v-else /></el-icon>
+          </button>
+          <el-dropdown trigger="click" @command="onCommand">
+            <button class="shell-user" type="button">
+              <span class="avatar" style="width: 26px; height: 26px">{{ initial }}</span>
+              <span class="desktop-only">{{ auth.user?.display_name || auth.user?.username }}</span>
+              <el-icon><ArrowDown /></el-icon>
+            </button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="workspaces">{{ t('nav.workspaces') }}</el-dropdown-item>
+                <el-dropdown-item command="system">{{ t('nav.system') }}</el-dropdown-item>
+                <el-dropdown-item command="servers" v-if="isApp">{{ t('nav.servers') }}</el-dropdown-item>
+                <el-dropdown-item command="theme-system" divided>{{ t('nav.themeSystem') }}</el-dropdown-item>
+                <el-dropdown-item command="theme-light">{{ t('nav.themeLight') }}</el-dropdown-item>
+                <el-dropdown-item command="theme-dark">{{ t('nav.themeDark') }}</el-dropdown-item>
+                <el-dropdown-item v-if="canLogout" command="logout" divided>{{ t('nav.logout') }}</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
+      </header>
+
+      <main class="shell-content">
+        <router-view :key="route.fullPath" />
+      </main>
+    </div>
+  </div>
+
+  <!-- 手机 / 飞牛内嵌 -->
+  <div v-else class="mobile-shell">
+    <header class="mobile-topbar">
+      <button v-if="canGoBack" class="icon-btn" type="button" :aria-label="t('common.back')" @click="goBack">
+        <el-icon><ArrowLeft /></el-icon>
+      </button>
+      <h1>{{ pageTitle }}</h1>
+      <button class="icon-btn" type="button" :aria-label="t('nav.more')" @click="drawerOpen = true">
+        <el-icon><Menu /></el-icon>
+      </button>
+    </header>
+
+    <main class="mobile-content">
+      <router-view :key="route.fullPath" />
+    </main>
+
+    <nav v-if="inWorkspace" class="mobile-tabbar" aria-label="主导航">
+      <router-link
+        class="mobile-tab"
+        :class="{ active: route.name === 'workspace' }"
+        :to="{ name: 'workspace', params: { id } }"
+      >
+        <el-icon><Grid /></el-icon>
+        <span>{{ t('nav.overview') }}</span>
+      </router-link>
+      <router-link
+        class="mobile-tab"
+        :class="{ active: route.name === 'workspace-items' }"
+        :to="{ name: 'workspace-items', params: { id } }"
+      >
+        <el-icon><Box /></el-icon>
+        <span>{{ t('nav.items') }}</span>
+      </router-link>
+      <router-link
+        class="mobile-tab"
+        :class="{ active: route.name === 'workspace-tags' }"
+        :to="{ name: 'workspace-tags', params: { id } }"
+      >
+        <el-icon><PriceTag /></el-icon>
+        <span>{{ t('nav.tags') }}</span>
+      </router-link>
+      <button class="mobile-tab" type="button" @click="drawerOpen = true">
+        <el-icon><Menu /></el-icon>
+        <span>{{ t('nav.more') }}</span>
+      </button>
+    </nav>
+
+    <el-drawer
+      v-model="drawerOpen"
+      direction="rtl"
+      size="86%"
+      :with-header="false"
+      class="shell-drawer"
+    >
+      <div class="drawer-inner">
+        <div class="drawer-head">
+          <div class="shell-brand" style="padding-left: 0">
+          <span class="brand-mark">
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <path d="M16 5l7 11-7 11-7-11z" fill="currentColor"></path>
+              <circle cx="16" cy="16" r="2.4" fill="var(--brass)"></circle>
+            </svg>
+          </span>
+          <span>
+            <b>{{ t('app.title') }}</b>
+            <span>v{{ app.version || '0.2.0' }}</span>
+          </span>
+          </div>
+          <button class="icon-btn drawer-close" type="button" :aria-label="t('common.close')" @click="drawerOpen = false">
+            <el-icon><Close /></el-icon>
+          </button>
+        </div>
+
+        <button v-if="isApp" class="drawer-server" type="button" @click="openServers">
+          <span class="server-dot"></span>
+          <span>{{ server.activeServer?.name || t('nav.servers') }}</span>
+          <el-icon><ArrowDown style="transform: rotate(-90deg)" /></el-icon>
+        </button>
+
         <el-select
+          v-if="inWorkspace"
           :model-value="currentWorkspaceId"
           :placeholder="t('nav.switchWorkspace')"
-          clearable
           filterable
-          style="width: 200px"
+          style="width: 100%"
           @change="onWorkspaceChange"
         >
           <el-option v-for="ws in workspaces.list" :key="ws.id" :label="ws.name" :value="ws.id" />
         </el-select>
-      </div>
 
-      <div class="header-spacer" />
-
-      <div class="header-actions">
-        <el-button class="desktop-only" text @click="router.push({ name: 'system' })">
-          {{ t('nav.system') }}
-        </el-button>
-
-        <el-dropdown v-if="auth.loaded" trigger="click" @command="onCommand">
-          <span class="user-chip">
-            <el-avatar :size="28">{{ initial }}</el-avatar>
-            <span class="desktop-only">{{ auth.user?.display_name || auth.user?.username }}</span>
-            <el-icon><arrow-down /></el-icon>
-          </span>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item command="workspaces">{{ t('nav.workspaces') }}</el-dropdown-item>
-              <el-dropdown-item command="system">{{ t('nav.system') }}</el-dropdown-item>
-              <el-dropdown-item v-if="app.mode === 'standalone'" command="logout">
-                {{ t('nav.logout') }}
-              </el-dropdown-item>
-            </el-dropdown-menu>
+        <nav class="drawer-nav">
+          <router-link :to="{ name: 'workspaces' }" :class="{ active: route.name === 'workspaces' }">
+            <el-icon><House /></el-icon>{{ t('nav.workspaces') }}
+          </router-link>
+          <template v-if="inWorkspace">
+            <router-link :to="{ name: 'workspace', params: { id } }" :class="{ active: route.name === 'workspace' }">
+              <el-icon><Grid /></el-icon>{{ t('nav.overview') }}
+            </router-link>
+            <router-link
+              :to="{ name: 'workspace-items', params: { id } }"
+              :class="{ active: route.name === 'workspace-items' }"
+            >
+              <el-icon><Box /></el-icon>{{ t('nav.items') }}
+            </router-link>
+            <router-link
+              :to="{ name: 'workspace-tags', params: { id } }"
+              :class="{ active: route.name === 'workspace-tags' }"
+            >
+              <el-icon><PriceTag /></el-icon>{{ t('nav.tags') }}
+            </router-link>
+            <router-link
+              :to="{ name: 'workspace-containers', params: { id } }"
+              :class="{ active: route.name === 'workspace-containers' }"
+            >
+              <el-icon><FolderOpened /></el-icon>{{ t('nav.containers') }}
+            </router-link>
+            <router-link
+              :to="{ name: 'workspace-members', params: { id } }"
+              :class="{ active: route.name === 'workspace-members' }"
+            >
+              <el-icon><User /></el-icon>{{ t('nav.members') }}
+            </router-link>
+            <router-link
+              :to="{ name: 'workspace-settings', params: { id } }"
+              :class="{ active: route.name === 'workspace-settings' }"
+            >
+              <el-icon><Setting /></el-icon>{{ t('nav.settings') }}
+            </router-link>
           </template>
-        </el-dropdown>
-      </div>
-    </header>
+          <router-link :to="{ name: 'system' }" :class="{ active: route.name === 'system' }">
+            <el-icon><Setting /></el-icon>{{ t('nav.system') }}
+          </router-link>
+        </nav>
 
-    <main>
-      <router-view :key="route.fullPath" />
-    </main>
+        <div class="drawer-theme">
+          <span>{{ t('nav.theme') }}</span>
+          <div class="theme-seg">
+            <button
+              v-for="mode in themeModes"
+              :key="mode.value"
+              type="button"
+              :class="{ active: theme.mode === mode.value }"
+              @click="theme.setMode(mode.value)"
+            >
+              {{ mode.label }}
+            </button>
+          </div>
+        </div>
+
+        <div class="drawer-user">
+          <span class="avatar">{{ initial }}</span>
+          <div>
+            <b>{{ auth.user?.display_name || auth.user?.username }}</b>
+            <span>{{ auth.user?.username }}</span>
+          </div>
+          <el-button v-if="canLogout" text type="danger" @click="logout">{{ t('nav.logout') }}</el-button>
+        </div>
+      </div>
+    </el-drawer>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { ArrowDown } from '@element-plus/icons-vue'
+import {
+  ArrowDown,
+  ArrowLeft,
+  Close,
+  Box,
+  FolderOpened,
+  Grid,
+  House,
+  Menu,
+  Moon,
+  PriceTag,
+  Setting,
+  Sunny,
+  User,
+} from '@element-plus/icons-vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
+import { useServerStore } from '@/stores/server'
+import { useThemeStore, type ThemeMode } from '@/stores/theme'
 import { useWorkspaceStore } from '@/stores/workspace'
+import { useLayout } from '@/platform/layout'
+import { isAppBuild } from '@/platform/target'
 
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const app = useAppStore()
 const auth = useAuthStore()
+const server = useServerStore()
+const theme = useThemeStore()
 const workspaces = useWorkspaceStore()
+const { isMobile } = useLayout()
 
+const drawerOpen = ref(false)
+const isApp = isAppBuild
+
+const id = computed(() => String(route.params.id ?? ''))
 const currentWorkspaceId = computed(() => {
-  const id = Number(route.params.id)
-  return Number.isFinite(id) && id > 0 ? id : undefined
+  const value = Number(route.params.id)
+  return Number.isFinite(value) && value > 0 ? value : undefined
 })
+const inWorkspace = computed(() => Boolean(currentWorkspaceId.value))
+const currentWorkspace = computed(
+  () => workspaces.list.find((item) => item.id === currentWorkspaceId.value) ?? null,
+)
 
 const initial = computed(() => {
   const name = auth.user?.display_name || auth.user?.username || '?'
   return name.slice(0, 1).toUpperCase()
+})
+
+const roleLabel = computed(() => {
+  const role = currentWorkspace.value?.my_role
+  if (role) return t(`role.${role}`)
+  return t(`role.${auth.user?.is_platform_admin ? 'super_admin' : 'member'}`)
+})
+
+const canLogout = computed(() => isApp || app.mode === 'standalone')
+const canGoBack = computed(
+  () => inWorkspace.value && route.name !== 'workspace' && route.name !== 'workspace-items',
+)
+
+const themeModes: { value: ThemeMode; label: string }[] = [
+  { value: 'system', label: t('nav.themeSystem') },
+  { value: 'light', label: t('nav.themeLight') },
+  { value: 'dark', label: t('nav.themeDark') },
+]
+
+const pageTitle = computed(() => {
+  switch (route.name) {
+    case 'workspaces':
+      return t('nav.workspaces')
+    case 'workspace':
+      return t('nav.overview')
+    case 'workspace-items':
+      return t('nav.items')
+    case 'workspace-tags':
+      return t('nav.tags')
+    case 'workspace-containers':
+      return t('nav.containers')
+    case 'workspace-members':
+      return t('nav.members')
+    case 'workspace-settings':
+      return t('nav.settings')
+    case 'system':
+      return t('nav.system')
+    default:
+      return currentWorkspace.value?.name || t('app.title')
+  }
 })
 
 onMounted(async () => {
@@ -87,16 +396,18 @@ onMounted(async () => {
     }
   }
   try {
-    const list = await workspaces.load()
-    if (list.length > 0 && !currentWorkspaceId.value) {
-      const remembered = workspaces.lastWorkspaceId
-      const target = list.find((item) => item.id === remembered) ?? list[0]
-      workspaces.remember(target.id)
-    }
-  } catch (err) {
-    ElMessage.error(err instanceof Error ? err.message : t('error.loadFailed'))
+    await workspaces.load()
+  } catch {
+    /* 由页面或路由处理连接错误 */
   }
 })
+
+watch(
+  () => route.fullPath,
+  () => {
+    drawerOpen.value = false
+  },
+)
 
 function onWorkspaceChange(value: number | undefined) {
   if (!value) {
@@ -105,6 +416,31 @@ function onWorkspaceChange(value: number | undefined) {
   }
   workspaces.remember(value)
   router.push({ name: 'workspace', params: { id: String(value) } })
+}
+
+function goBack() {
+  router.back()
+}
+
+function openServers() {
+  drawerOpen.value = false
+  router.push({ name: 'app-servers' })
+}
+
+async function logout() {
+  if (isApp) {
+    const activeId = server.activeId
+    await server.logout()
+    if (activeId) {
+      router.replace({ name: 'server-login', params: { id: activeId } })
+    } else {
+      router.replace({ name: 'app-servers' })
+    }
+    return
+  }
+  await auth.logout()
+  ElMessage.success(t('auth.loggedOut'))
+  router.replace({ name: app.mode === 'standalone' ? 'login' : 'workspaces' })
 }
 
 async function onCommand(command: string) {
@@ -116,27 +452,176 @@ async function onCommand(command: string) {
     router.push({ name: 'system' })
     return
   }
+  if (command === 'servers') {
+    router.push({ name: 'app-servers' })
+    return
+  }
+  if (command === 'theme-system') {
+    theme.setMode('system')
+    return
+  }
+  if (command === 'theme-light') {
+    theme.setMode('light')
+    return
+  }
+  if (command === 'theme-dark') {
+    theme.setMode('dark')
+    return
+  }
   if (command === 'logout') {
-    await auth.logout()
-    ElMessage.success(t('auth.loggedOut'))
-    router.replace({ name: 'login' })
+    await logout()
   }
 }
 </script>
 
 <style scoped>
-.user-chip {
+.server-chip {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 8px;
-  border-radius: 10px;
+  gap: 6px;
+  height: 28px;
+  max-width: 180px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 10.5px;
   cursor: pointer;
-  color: var(--arsenal-text);
-  outline: none;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-.user-chip:hover {
-  background: rgba(138, 109, 59, 0.08);
+.server-chip:hover {
+  border-color: var(--border-strong);
+}
+
+.server-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--success);
+}
+
+.drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.drawer-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 100%;
+  padding: 8px 4px calc(16px + env(safe-area-inset-bottom, 0px));
+}
+
+.drawer-server {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 12px;
+  text-align: left;
+}
+
+.drawer-server span:nth-child(2) {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.drawer-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.drawer-nav a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.drawer-nav a.active {
+  background: var(--brass-soft);
+  color: var(--brass-deep);
+  font-weight: 600;
+}
+
+.drawer-theme {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.theme-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+}
+
+.theme-seg button {
+  height: 26px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 10.5px;
+}
+
+.theme-seg button.active {
+  background: var(--brass-soft);
+  color: var(--brass-deep);
+  font-weight: 600;
+}
+
+.drawer-user {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.drawer-user div {
+  flex: 1;
+  min-width: 0;
+}
+
+.drawer-user b {
+  display: block;
+  font-size: 12px;
+}
+
+.drawer-user span {
+  display: block;
+  color: var(--text-3);
+  font-size: 10px;
 }
 </style>

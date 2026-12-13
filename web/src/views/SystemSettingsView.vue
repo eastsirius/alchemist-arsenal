@@ -6,7 +6,7 @@
 
     <div class="section-card">
       <h3 class="section-title">{{ t('system.accountInfo') }}</h3>
-      <el-descriptions :column="2" border>
+      <el-descriptions :column="isMobile ? 1 : 2" border>
         <el-descriptions-item :label="t('common.username')">{{ auth.user?.username }}</el-descriptions-item>
         <el-descriptions-item :label="t('common.displayName')">{{ auth.user?.display_name }}</el-descriptions-item>
         <el-descriptions-item :label="t('system.authSource')">
@@ -107,10 +107,12 @@ import { useI18n } from 'vue-i18n'
 import api, { errorMessage } from '@/api/client'
 import type { User } from '@/api/types'
 import { useAppStore } from '@/stores/app'
+import { useLayout } from '@/platform/layout'
 import { useAuthStore } from '@/stores/auth'
 
 const { t } = useI18n()
 const app = useAppStore()
+const { isMobile } = useLayout()
 const auth = useAuthStore()
 
 const superEnabled = ref(auth.superAdminMode)

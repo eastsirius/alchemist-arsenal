@@ -21,9 +21,12 @@ func (h *Handler) publicInfo(c *gin.Context) {
 		authSource = model.AuthSourceFnOS
 	}
 	c.JSON(http.StatusOK, gin.H{
+		"app":            "alchemist-arsenal",
+		"server_name":    h.cfg.ServerName,
 		"version":        h.cfg.Version,
 		"mode":           h.cfg.AppMode,
 		"auth_source":    authSource,
+		"app_auth":       h.cfg.AppMode == config.ModeStandalone,
 		"setup_required": required,
 		"locales":        h.i18n.Supported(),
 		"default_locale": h.i18n.Default(),
@@ -152,9 +155,9 @@ func (h *Handler) health(c *gin.Context) {
 
 func (h *Handler) meView(user *model.User) gin.H {
 	return gin.H{
-		"user":                    user,
-		"super_admin_mode":        h.svc.SuperAdminEnabled(),
-		"can_toggle_super_admin":  h.svc.CanToggleSuperAdmin(user),
+		"user":                   user,
+		"super_admin_mode":       h.svc.SuperAdminEnabled(),
+		"can_toggle_super_admin": h.svc.CanToggleSuperAdmin(user),
 	}
 }
 

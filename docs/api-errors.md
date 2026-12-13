@@ -38,6 +38,8 @@
 | 403 | `SUPER_ADMIN_FORBIDDEN` | 仅 admin 用户可切换超级管理员模式 |
 | 409 | `USERNAME_EXISTS` | 用户名已存在 |
 | 404 | `USER_NOT_FOUND` | 用户不存在 |
+
+APP Bearer 认证复用 `INVALID_CREDENTIALS`、`UNAUTHORIZED` 与 `RATE_LIMITED`。`/auth/app/*` 仅在标准部署注册，飞牛模式下返回 404。
 | 400 | `USERNAME_INVALID` | 用户名格式不合法 |
 | 400 | `USERNAME_REQUIRED` | 用户名为空 |
 | 400 | `PASSWORD_TOO_SHORT` | 密码长度不足 |

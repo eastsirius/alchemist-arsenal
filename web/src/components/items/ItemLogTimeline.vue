@@ -6,7 +6,7 @@
     </div>
 
     <el-skeleton v-if="loading && logs.length === 0" :rows="3" animated />
-    <el-empty v-else-if="logs.length === 0" :image-size="48" :description="t('item.noLogs')" />
+    <EmptyState v-else-if="logs.length === 0" compact :description="t('item.noLogs')" />
 
     <el-timeline v-else>
       <el-timeline-item
@@ -59,6 +59,7 @@ import { useI18n } from 'vue-i18n'
 import type { ItemLog } from '@/api/types'
 import { itemsApi } from '@/api/items'
 import { errorMessage } from '@/api/client'
+import EmptyState from '@/components/base/EmptyState.vue'
 
 const props = defineProps<{
   workspaceId: number

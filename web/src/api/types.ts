@@ -1,8 +1,11 @@
 export type AppMode = 'standalone' | 'fnos'
 
 export interface PublicInfo {
+  app: string
+  server_name: string
   version: string
   mode: AppMode
+  app_auth: boolean
   auth_source: 'local' | 'fnos'
   setup_required: boolean
   locales: string[]

@@ -12,6 +12,8 @@ export const useAppStore = defineStore('app', {
     version: (state) => state.info?.version ?? '',
     setupRequired: (state) => state.info?.setup_required ?? false,
     authSource: (state) => state.info?.auth_source ?? 'local',
+    serverName: (state) => state.info?.server_name ?? '炼金术士的军火库',
+    appAuth: (state) => state.info?.app_auth ?? true,
     locales: (state) => state.info?.locales ?? ['zh-CN'],
   },
   actions: {

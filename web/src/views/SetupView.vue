@@ -30,13 +30,16 @@ import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { useWorkspaceStore } from '@/stores/workspace'
-import { errorMessage } from '@/api/client'
+import { useServerStore } from '@/stores/server'
+import { errorMessage, isBearerMode } from '@/api/client'
+import type { Me } from '@/api/types'
 
 const { t } = useI18n()
 const router = useRouter()
 const app = useAppStore()
 const auth = useAuthStore()
 const workspaces = useWorkspaceStore()
+const server = useServerStore()
 
 const password = ref('')
 const confirm = ref('')
@@ -55,7 +58,13 @@ async function submit() {
   loading.value = true
   try {
     await auth.setup(password.value, displayName.value)
-    await auth.fetchMe()
+    if (isBearerMode()) {
+      const me = (await server.login('admin', password.value)) as Me
+      auth.setSession(me)
+      await auth.fetchMe()
+    } else {
+      await auth.fetchMe()
+    }
     await app.loadPublicInfo(true)
     workspaces.loaded = false
     ElMessage.success(t('auth.setupDone'))

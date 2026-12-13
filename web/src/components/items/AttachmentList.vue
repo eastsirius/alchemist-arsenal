@@ -13,7 +13,7 @@
       </div>
     </div>
 
-    <el-empty v-if="attachments.length === 0" :image-size="48" :description="t('attachment.empty')" />
+    <EmptyState v-if="attachments.length === 0" compact :description="t('attachment.empty')" />
 
     <ul v-else class="attachment-items">
       <li v-for="item in attachments" :key="item.id" class="attachment-item">
@@ -56,13 +56,13 @@
       <div v-else-if="previewing" class="preview-body">
         <img
           v-if="isImage(previewing)"
-          :src="contentUrl(previewing)"
+          :src="previewAssetUrl"
           class="preview-image"
           :alt="previewing.name"
         />
         <iframe
           v-else-if="isPdf(previewing)"
-          :src="contentUrl(previewing)"
+          :src="previewAssetUrl"
           class="preview-frame"
           title="PDF"
         />
@@ -106,14 +106,16 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Document } from '@element-plus/icons-vue'
 import { useI18n } from 'vue-i18n'
 import type { Attachment } from '@/api/types'
 import { attachmentContentUrl, itemsApi } from '@/api/items'
-import { errorMessage } from '@/api/client'
+import api, { errorMessage, isBearerMode } from '@/api/client'
+import { useAssetUrl } from '@/platform/asset-url'
 import MarkdownView from '@/components/markdown/MarkdownView.vue'
+import EmptyState from '@/components/base/EmptyState.vue'
 
 const props = defineProps<{
   workspaceId: number
@@ -137,6 +139,8 @@ const previewVisible = ref(false)
 const previewing = ref<Attachment | null>(null)
 const previewLoading = ref(false)
 const previewText = ref('')
+const previewSource = computed(() => (previewing.value ? contentUrl(previewing.value) : ''))
+const previewAssetUrl = useAssetUrl(previewSource)
 
 function contentUrl(item: Attachment) {
   return attachmentContentUrl(props.workspaceId, props.classId, item.id)
@@ -228,9 +232,14 @@ async function openPreview(item: Attachment) {
   if (isImage(item) || isPdf(item)) return
   previewLoading.value = true
   try {
-    const response = await fetch(contentUrl(item), { credentials: 'include' })
-    if (!response.ok) throw new Error(`HTTP ${response.status}`)
-    previewText.value = await response.text()
+    if (isBearerMode()) {
+      const response = await api.get<string>(contentUrl(item), { responseType: 'text' })
+      previewText.value = response.data
+    } else {
+      const response = await fetch(contentUrl(item), { credentials: 'include' })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      previewText.value = await response.text()
+    }
   } catch (err) {
     ElMessage.error(errorMessage(err))
     previewVisible.value = false
@@ -252,13 +261,30 @@ async function openReference(item: Attachment) {
   }
 }
 
-function download(item: Attachment) {
-  const link = document.createElement('a')
-  link.href = attachmentContentUrl(props.workspaceId, props.classId, item.id, true)
-  link.download = item.name
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
+async function download(item: Attachment) {
+  const url = attachmentContentUrl(props.workspaceId, props.classId, item.id, true)
+  if (!isBearerMode()) {
+    const link = document.createElement('a')
+    link.href = url
+    link.download = item.name
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    return
+  }
+  try {
+    const response = await api.get<Blob>(url, { responseType: 'blob' })
+    const objectUrl = URL.createObjectURL(response.data)
+    const link = document.createElement('a')
+    link.href = objectUrl
+    link.download = item.name
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(objectUrl)
+  } catch (err) {
+    ElMessage.error(errorMessage(err))
+  }
 }
 
 async function remove(item: Attachment) {

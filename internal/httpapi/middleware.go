@@ -14,6 +14,7 @@ import (
 	"gitee.com/eastsirius/alchemist-arsenal/internal/apperr"
 	"gitee.com/eastsirius/alchemist-arsenal/internal/auth"
 	"gitee.com/eastsirius/alchemist-arsenal/internal/config"
+	"gitee.com/eastsirius/alchemist-arsenal/internal/model"
 )
 
 const (
@@ -65,31 +66,65 @@ func (h *Handler) fnosAuthMiddleware() gin.HandlerFunc {
 			h.abort(c, err)
 			return
 		}
-		c.Set(ctxPrincipal, &Principal{User: user})
+		c.Set(ctxPrincipal, &Principal{User: user, AuthMode: AuthModeFnOS})
 		c.Next()
 	}
 }
 
 func (h *Handler) localAuthMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
+		if raw := bearerToken(c); raw != "" {
+			user, sess, err := h.svc.SessionUser(c.Request.Context(), raw)
+			if err != nil || sess.Client != model.SessionClientApp {
+				h.abort(c, apperr.Unauthorized)
+				return
+			}
+			c.Set(ctxPrincipal, &Principal{
+				User:      user,
+				Session:   sess,
+				TokenHash: auth.HashToken(raw),
+				AuthMode:  AuthModeBearer,
+			})
+			c.Next()
+			return
+		}
+
 		raw, err := c.Cookie(sessionCookieName)
 		if err != nil || raw == "" {
 			h.abort(c, apperr.Unauthorized)
 			return
 		}
 		user, sess, err := h.svc.SessionUser(c.Request.Context(), raw)
-		if err != nil {
+		if err != nil || (sess.Client != "" && sess.Client != model.SessionClientWeb) {
 			h.clearSessionCookies(c)
-			h.abort(c, err)
+			h.abort(c, apperr.Unauthorized)
 			return
 		}
-		c.Set(ctxPrincipal, &Principal{User: user, Session: sess, TokenHash: auth.HashToken(raw)})
+		c.Set(ctxPrincipal, &Principal{
+			User:      user,
+			Session:   sess,
+			TokenHash: auth.HashToken(raw),
+			AuthMode:  AuthModeCookie,
+		})
 		c.Next()
 	}
 }
 
+func bearerToken(c *gin.Context) string {
+	header := strings.TrimSpace(c.GetHeader("Authorization"))
+	const prefix = "Bearer "
+	if len(header) <= len(prefix) || !strings.EqualFold(header[:len(prefix)], prefix) {
+		return ""
+	}
+	return strings.TrimSpace(header[len(prefix):])
+}
+
 func (h *Handler) csrfMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
+		if p := currentPrincipal(c); p != nil && p.AuthMode == AuthModeBearer {
+			c.Next()
+			return
+		}
 		switch c.Request.Method {
 		case "GET", "HEAD", "OPTIONS":
 			c.Next()

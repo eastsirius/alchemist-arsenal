@@ -1,4 +1,4 @@
-import api, { appBase } from './client'
+import api, { apiBase } from './client'
 import type {
   BuiltinContainerIcon,
   Container,
@@ -69,5 +69,5 @@ export const containersApi = {
 }
 
 export function containerIconUrl(workspaceId: number, iconId: number): string {
-  return `${appBase()}api/v1/workspaces/${workspaceId}/container-icons/${iconId}`
+  return `${apiBase()}/workspaces/${workspaceId}/container-icons/${iconId}`
 }

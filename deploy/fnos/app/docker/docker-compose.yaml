@@ -1,6 +1,6 @@
 services:
   alchemist-arsenal:
-    image: "${ARSENAL_IMAGE:-ghcr.io/eastsirius/alchemist-arsenal:0.1.0-0}"
+    image: "${ARSENAL_IMAGE:-ghcr.io/eastsirius/alchemist-arsenal:0.2.0-0}"
     container_name: alchemist-arsenal
     restart: unless-stopped
     environment:
@@ -9,6 +9,7 @@ services:
       DATA_DIR: /data
       DB_DRIVER: sqlite
       OBJECT_STORE: local
+      SERVER_NAME: "${SERVER_NAME:-炼金术士的军火库}"
       TZ: "${TRIM_SYS_TIMEZONE:-Asia/Shanghai}"
     volumes:
       - "${TRIM_APPDEST}:/run/arsenal"

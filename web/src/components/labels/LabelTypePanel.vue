@@ -7,11 +7,11 @@
 
     <el-skeleton v-if="loading" :rows="3" animated />
 
-    <el-empty v-else-if="types.length === 0" :image-size="56" :description="t('label.noTypes')">
+    <EmptyState v-else-if="types.length === 0" compact :description="t('label.noTypes')">
       <el-button v-if="canManage" type="primary" size="small" @click="$emit('create')">
         {{ t('label.newType') }}
       </el-button>
-    </el-empty>
+    </EmptyState>
 
     <ul v-else class="type-list">
       <li
@@ -47,6 +47,7 @@
 import { useI18n } from 'vue-i18n'
 import { MoreFilled, Plus } from '@element-plus/icons-vue'
 import type { LabelType } from '@/api/types'
+import EmptyState from '@/components/base/EmptyState.vue'
 
 const props = defineProps<{
   types: LabelType[]

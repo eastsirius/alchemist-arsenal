@@ -7,11 +7,11 @@
 
     <el-skeleton v-if="loading" :rows="3" animated />
 
-    <el-empty v-else-if="types.length === 0" :image-size="56" :description="t('container.noTypes')">
+    <EmptyState v-else-if="types.length === 0" compact :description="t('container.noTypes')">
       <el-button v-if="canManage" type="primary" size="small" @click="$emit('create')">
         {{ t('container.newType') }}
       </el-button>
-    </el-empty>
+    </EmptyState>
 
     <template v-else>
       <ul class="type-list">
@@ -49,6 +49,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { MoreFilled, Plus } from '@element-plus/icons-vue'
 import type { ContainerType } from '@/api/types'
+import EmptyState from '@/components/base/EmptyState.vue'
 import ContainerIcon from './ContainerIcon.vue'
 
 const props = defineProps<{

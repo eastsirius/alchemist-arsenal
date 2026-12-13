@@ -1,4 +1,4 @@
-import api, { appBase } from './client'
+import api, { apiBase } from './client'
 import type {
   BuiltinLabelIcon,
   Label,
@@ -60,5 +60,5 @@ export const labelsApi = {
 }
 
 export function labelIconUrl(workspaceId: number, iconId: number): string {
-  return `${appBase()}api/v1/workspaces/${workspaceId}/label-icons/${iconId}`
+  return `${apiBase()}/workspaces/${workspaceId}/label-icons/${iconId}`
 }

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">炼金术士的军火库</string>
+    <string name="title_activity_main">炼金术士的军火库</string>
+    <string name="package_name">com.eastsirius.arsenal</string>
+    <string name="custom_url_scheme">com.eastsirius.arsenal</string>
+</resources>

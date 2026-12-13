@@ -17,9 +17,6 @@
           <p class="page-subtitle" style="margin: 6px 0 0">{{ workspace.name }}</p>
         </div>
         <div class="toolbar-spacer" />
-        <el-button @click="router.push({ name: 'workspace', params: { id } })">
-          {{ t('common.back') }}
-        </el-button>
       </div>
 
       <div class="containers-layout">
@@ -45,11 +42,7 @@
           </div>
 
           <el-skeleton v-if="loadingTree" :rows="4" animated />
-          <el-empty v-else-if="nodes.length === 0" :description="t('container.emptyTree')">
-            <el-button v-if="canManage" type="primary" @click="openCreateContainer(null)">
-              {{ t('container.newContainer') }}
-            </el-button>
-          </el-empty>
+          <EmptyState v-else-if="nodes.length === 0" :description="t('container.emptyTree')" />
           <ContainerTree
             v-else
             :key="treeKey"
@@ -105,6 +98,7 @@ import ContainerTree from '@/components/containers/ContainerTree.vue'
 import ContainerTypeDialog from '@/components/containers/ContainerTypeDialog.vue'
 import ContainerEditDialog from '@/components/containers/ContainerEditDialog.vue'
 import ContainerMoveDialog from '@/components/containers/ContainerMoveDialog.vue'
+import EmptyState from '@/components/base/EmptyState.vue'
 
 const { t } = useI18n()
 const route = useRoute()

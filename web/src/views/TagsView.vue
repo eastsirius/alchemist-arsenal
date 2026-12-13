@@ -17,9 +17,6 @@
           <p class="page-subtitle" style="margin: 6px 0 0">{{ workspace.name }}</p>
         </div>
         <div class="toolbar-spacer" />
-        <el-button @click="router.push({ name: 'workspace', params: { id } })">
-          {{ t('common.back') }}
-        </el-button>
       </div>
 
       <div class="tags-layout">
@@ -49,11 +46,7 @@
             </div>
 
             <el-skeleton v-if="loadingTree" :rows="4" animated />
-            <el-empty v-else-if="nodes.length === 0" :description="t('label.emptyTree')">
-              <el-button v-if="canManage" type="primary" @click="openCreateLabel(null)">
-                {{ t('label.newLabel') }}
-              </el-button>
-            </el-empty>
+            <EmptyState v-else-if="nodes.length === 0" :description="t('label.emptyTree')" />
             <LabelTree
               v-else
               :key="treeKey"
@@ -66,7 +59,7 @@
             />
           </template>
 
-          <el-empty v-else :description="t('label.selectType')" />
+          <EmptyState v-else :description="t('label.selectType')" />
         </section>
       </div>
 
@@ -103,6 +96,7 @@ import LabelTypePanel from '@/components/labels/LabelTypePanel.vue'
 import LabelTree from '@/components/labels/LabelTree.vue'
 import LabelTypeDialog from '@/components/labels/LabelTypeDialog.vue'
 import LabelEditDialog from '@/components/labels/LabelEditDialog.vue'
+import EmptyState from '@/components/base/EmptyState.vue'
 
 const { t } = useI18n()
 const route = useRoute()

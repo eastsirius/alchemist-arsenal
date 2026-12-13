@@ -8,6 +8,7 @@
 # 前端
 web/node_modules/
 web/dist/
+web/dist-app/
 internal/webui/dist/*
 !internal/webui/dist/.gitkeep
 

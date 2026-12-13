@@ -28,41 +28,45 @@ type S3Config struct {
 
 // Config 是应用运行配置。环境变量优先于配置文件，配置文件优先于默认值。
 type Config struct {
-	Version       string   `yaml:"-"`
-	AppMode       string   `yaml:"app_mode"`
-	HTTPAddr      string   `yaml:"http_addr"`
-	AppSocket     string   `yaml:"app_socket"`
-	DataDir       string   `yaml:"data_dir"`
-	DBDriver      string   `yaml:"db_driver"`
-	DBPath        string   `yaml:"db_path"`
-	DBDSN         string   `yaml:"db_dsn"`
-	ObjectStore   string   `yaml:"object_store"`
-	ObjectLocal   string   `yaml:"object_local_dir"`
-	S3            S3Config `yaml:"s3"`
-	SessionTTL    time.Duration `yaml:"session_ttl"`
-	CookieSecure  bool     `yaml:"cookie_secure"`
-	LogLevel      string   `yaml:"log_level"`
-	LogFormat     string   `yaml:"log_format"`
-	I18nDefault   string   `yaml:"i18n_default"`
-	DevFnOSHTTP   string   `yaml:"dev_fnos_http_addr"`
+	Version            string        `yaml:"-"`
+	AppMode            string        `yaml:"app_mode"`
+	HTTPAddr           string        `yaml:"http_addr"`
+	AppSocket          string        `yaml:"app_socket"`
+	DataDir            string        `yaml:"data_dir"`
+	DBDriver           string        `yaml:"db_driver"`
+	DBPath             string        `yaml:"db_path"`
+	DBDSN              string        `yaml:"db_dsn"`
+	ObjectStore        string        `yaml:"object_store"`
+	ObjectLocal        string        `yaml:"object_local_dir"`
+	S3                 S3Config      `yaml:"s3"`
+	SessionTTL         time.Duration `yaml:"session_ttl"`
+	CookieSecure       bool          `yaml:"cookie_secure"`
+	LogLevel           string        `yaml:"log_level"`
+	LogFormat          string        `yaml:"log_format"`
+	I18nDefault        string        `yaml:"i18n_default"`
+	ServerName         string        `yaml:"server_name"`
+	CORSAllowedOrigins []string      `yaml:"cors_allowed_origins"`
+	DevFnOSHTTP        string        `yaml:"dev_fnos_http_addr"`
 }
 
 // Defaults 返回默认配置。
 func Defaults() Config {
 	dataDir := env("DATA_DIR", "/data")
 	return Config{
-		AppMode:     ModeStandalone,
-		HTTPAddr:    ":8080",
-		AppSocket:   "/run/arsenal/app.sock",
-		DataDir:     dataDir,
-		DBDriver:    "sqlite",
-		DBPath:      filepath.Join(dataDir, "db", "arsenal.db"),
-		ObjectStore: "local",
-		ObjectLocal: filepath.Join(dataDir, "objects"),
-		SessionTTL:  168 * time.Hour,
-		LogLevel:    "info",
-		LogFormat:   "json",
-		I18nDefault: "zh-CN",
+		AppMode:            ModeStandalone,
+		HTTPAddr:           ":8080",
+		AppSocket:          "/run/arsenal/app.sock",
+		DataDir:            dataDir,
+		DBDriver:           "sqlite",
+		DBPath:             filepath.Join(dataDir, "db", "arsenal.db"),
+		ObjectStore:        "local",
+		ObjectLocal:        filepath.Join(dataDir, "objects"),
+		SessionTTL:         168 * time.Hour,
+		LogLevel:           "info",
+		LogFormat:          "json",
+		I18nDefault:        "zh-CN",
+		ServerName:         "炼金术士的军火库",
+		CORSAllowedOrigins: []string{"https://localhost", "http://localhost", "capacitor://localhost"},
 	}
 }
 
@@ -134,6 +138,9 @@ func (c Config) Validate() error {
 	if c.I18nDefault == "" {
 		return fmt.Errorf("I18N_DEFAULT 不能为空")
 	}
+	if strings.TrimSpace(c.ServerName) == "" {
+		return fmt.Errorf("SERVER_NAME 不能为空")
+	}
 	return nil
 }
 
@@ -155,6 +162,8 @@ func applyEnv(c *Config) {
 	setString(&c.LogLevel, "LOG_LEVEL")
 	setString(&c.LogFormat, "LOG_FORMAT")
 	setString(&c.I18nDefault, "I18N_DEFAULT")
+	setString(&c.ServerName, "SERVER_NAME")
+	setStringList(&c.CORSAllowedOrigins, "CORS_ALLOWED_ORIGINS")
 	setString(&c.DevFnOSHTTP, "DEV_FNOS_HTTP_ADDR")
 	setBool(&c.S3.UseSSL, "S3_USE_SSL")
 	setBool(&c.CookieSecure, "COOKIE_SECURE")
@@ -168,6 +177,23 @@ func applyEnv(c *Config) {
 func setString(dst *string, key string) {
 	if v, ok := os.LookupEnv(key); ok && v != "" {
 		*dst = v
+	}
+}
+
+func setStringList(dst *[]string, key string) {
+	v, ok := os.LookupEnv(key)
+	if !ok || strings.TrimSpace(v) == "" {
+		return
+	}
+	parts := strings.Split(v, ",")
+	out := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if trimmed := strings.TrimSpace(part); trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	if len(out) > 0 {
+		*dst = out
 	}
 }
 

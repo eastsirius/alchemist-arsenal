@@ -22,18 +22,23 @@ func New(cfg config.Config, svc *service.Service, i18nSvc *bizI18n.Service, log 
 
 	r := gin.New()
 	_ = r.SetTrustedProxies(nil)
-	r.Use(gin.Recovery(), requestLogger(log), h.localeMiddleware())
+	r.Use(gin.Recovery(), requestLogger(log), h.localeMiddleware(), h.corsMiddleware())
 
 	for _, prefix := range []string{"", GatewayPrefix} {
 		api := r.Group(prefix + "/api/v1")
 		api.GET("/system/public-info", h.publicInfo)
 		api.POST("/setup/admin", h.setupAdmin)
 		api.POST("/auth/login", h.login)
+		if cfg.AppMode == config.ModeStandalone {
+			api.POST("/auth/app/login", h.appLogin)
+		}
 
 		authed := api.Group("")
 		authed.Use(h.authMiddleware())
 		if cfg.AppMode == config.ModeStandalone {
 			authed.Use(h.csrfMiddleware())
+			authed.POST("/auth/app/refresh", h.appRefresh)
+			authed.POST("/auth/app/logout", h.appLogout)
 		}
 		authed.GET("/me", h.me)
 		authed.POST("/auth/logout", h.logout)

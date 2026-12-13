@@ -2,7 +2,7 @@
   <el-icon v-if="icon.kind === 'builtin'" :size="size" class="label-icon">
     <component :is="component" />
   </el-icon>
-  <img
+  <AuthedImage
     v-else-if="icon.kind === 'upload' && icon.id"
     :src="labelIconUrl(workspaceId, icon.id)"
     class="label-icon label-icon-upload"
@@ -19,6 +19,7 @@ import { computed } from 'vue'
 import { CollectionTag } from '@element-plus/icons-vue'
 import type { LabelIconRef } from '@/api/types'
 import { labelIconUrl } from '@/api/labels'
+import AuthedImage from '@/components/base/AuthedImage.vue'
 import { labelIconComponent } from './iconMap'
 
 const props = withDefaults(

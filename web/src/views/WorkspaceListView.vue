@@ -13,7 +13,7 @@
 
     <el-skeleton v-if="loading" :rows="3" animated />
 
-    <el-empty v-else-if="workspaces.list.length === 0" :description="t('workspace.empty')" />
+    <EmptyState v-else-if="workspaces.list.length === 0" :description="t('workspace.empty')" />
 
     <div v-else class="workspace-grid">
       <article
@@ -67,6 +67,7 @@ import { useI18n } from 'vue-i18n'
 import RoleTag from '@/components/RoleTag.vue'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { errorMessage } from '@/api/client'
+import EmptyState from '@/components/base/EmptyState.vue'
 
 const { t } = useI18n()
 const router = useRouter()

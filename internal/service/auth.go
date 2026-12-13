@@ -136,11 +136,67 @@ func (s *Service) NewSession(ctx context.Context, user *model.User, ip, userAgen
 		LastSeenAt: now,
 		IP:         ip,
 		UserAgent:  userAgent,
+		Client:     model.SessionClientWeb,
 	}
 	if err := s.store.CreateSession(ctx, sess); err != nil {
 		return "", "", err
 	}
 	return raw, csrf, nil
+}
+
+// NewAppSession 创建 APP 令牌会话。
+func (s *Service) NewAppSession(ctx context.Context, user *model.User, ip, userAgent, deviceName string) (string, time.Time, error) {
+	raw, hash, err := auth.NewToken()
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	now := time.Now().UTC()
+	expiresAt := now.Add(s.cfg.SessionTTL)
+	sess := &model.Session{
+		UserID:     user.ID,
+		TokenHash:  hash,
+		ExpiresAt:  expiresAt,
+		CreatedAt:  now,
+		LastSeenAt: now,
+		IP:         ip,
+		UserAgent:  userAgent,
+		Client:     model.SessionClientApp,
+		DeviceName: normalizeDeviceName(deviceName),
+	}
+	if err := s.store.CreateSession(ctx, sess); err != nil {
+		return "", time.Time{}, err
+	}
+	return raw, expiresAt, nil
+}
+
+// RotateAppSession 轮换 APP 令牌，旧令牌立即失效。
+func (s *Service) RotateAppSession(ctx context.Context, user *model.User, old *model.Session, ip, userAgent string) (string, time.Time, error) {
+	deviceName := ""
+	if old != nil {
+		deviceName = old.DeviceName
+	}
+	raw, expiresAt, err := s.NewAppSession(ctx, user, ip, userAgent, deviceName)
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	if old != nil {
+		if err := s.store.DeleteSessionByHash(ctx, old.TokenHash); err != nil {
+			return "", time.Time{}, err
+		}
+	}
+	return raw, expiresAt, nil
+}
+
+func normalizeDeviceName(name string) string {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		name = "Android"
+	}
+	runes := []rune(name)
+	if len(runes) > 128 {
+		name = string(runes[:128])
+	}
+	return name
 }
 
 // SessionUser 根据令牌解析当前用户。

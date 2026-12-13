@@ -1,10 +1,10 @@
 # 炼金术士的军火库（Alchemist's Arsenal）
 
-一款支持多用户、多军火库（工作空间）分享的物品管理应用。既可以作为飞牛 fnOS 应用安装，也可以作为标准 B/S 平台通过 Docker 部署。
+一款支持多用户、多军火库（工作空间）分享的物品管理应用。可以作为飞牛 fnOS 应用安装，也可以作为标准 B/S 平台通过 Docker 部署，并提供 Android APP 连接标准部署或飞牛部署服务器。
 
-- 应用版本：`0.1.0-0`
+- 应用版本：`0.2.0-0`
 - 代码项目名：`alchemist-arsenal`
-- 当前状态：收纳容器、标签管理、物品管理均已实现；权限与军火库管理已实现
+- 当前状态：标签、收纳容器、物品管理、权限与军火库管理均已实现；已支持飞牛桌面/飞牛 APP 内嵌/独立 Web/Android APP 四种形态
 
 ## 功能特性
 
@@ -18,6 +18,8 @@
 - 超级管理员模式：绑定用户名 `admin`，默认关闭，仅内存生效，服务重启后自动关闭
 - 国际化：首期仅简体中文，语言包可扩展
 - 双存储：SQLite（默认）/ PostgreSQL；本地目录（默认）/ S3 兼容对象存储（已验证 RustFS）
+- 多端界面：现代炼金术主题，浅色/深色跟随系统；桌面侧栏、手机底部标签、飞牛 iframe 紧凑顶栏共用同一套页面
+- Android APP：支持多服务器管理与切换；标准部署走 Bearer Token，飞牛部署在应用内 WebView 中打开，兼容局域网与 fnos.net 远程地址
 
 ## 技术栈
 
@@ -25,7 +27,8 @@
 |---|---|
 | 后端 | Go、Gin、GORM、goose、minio-go、go-i18n |
 | 前端 | Vue 3、TypeScript、Vite、Element Plus、Pinia、Vue Router、vue-i18n、md-editor-v3、markdown-it、DOMPurify |
-| 打包 | 前端静态资源 `go:embed` 进后端二进制；Docker 多阶段构建；`fnpack` 生成 `.fpk` |
+| Android | Capacitor 9、内嵌 FnOS WebView 插件、Android 安全存储 |
+| 打包 | 前端静态资源 `go:embed` 进后端二进制；Docker 多阶段构建；`fnpack` 生成 `.fpk`；Gradle 生成 APK |
 
 ## 目录结构
 
@@ -33,7 +36,9 @@
 alchemist-arsenal/
 ├── cmd/server/              # 后端入口
 ├── internal/                # 业务、认证、权限、存储、i18n、HTTP 层
-├── web/                     # Vue 前端
+├── web/                     # Vue 前端（web / app 两套构建）
+│   ├── android/             # Capacitor Android 工程
+│   └── resources/           # APP 图标与启动图源文件
 ├── deploy/
 │   ├── fnos/                # 飞牛应用包结构（manifest、config、cmd、ui、docker compose）
 │   └── bs/                  # 标准 B/S 部署 compose 与环境变量示例
@@ -80,7 +85,7 @@ docker compose --env-file deploy/bs/.env -f deploy/bs/docker-compose.yaml up -d
 
 使用独立版 Compose 时，可将 `docker compose` 替换为 `docker-compose`。
 
-镜像名称通过 `ARSENAL_IMAGE` 指定，默认 `ghcr.io/eastsirius/alchemist-arsenal:0.1.0-0`；配置项见 `deploy/bs/.env.example`。
+镜像名称通过 `ARSENAL_IMAGE` 指定，默认 `ghcr.io/eastsirius/alchemist-arsenal:0.2.0-0`；配置项见 `deploy/bs/.env.example`。
 
 需要 PostgreSQL + RustFS 独立组件部署时，使用 `deploy/bs/docker-compose.rustfs.yaml`，配套配置见 `deploy/bs/.env.rustfs.example`。
 
@@ -101,13 +106,45 @@ docker compose --env-file deploy/bs/.env -f deploy/bs/docker-compose.yaml up -d
 3. 在飞牛设备上加载镜像并安装：
 
 ```bash
-docker load -i alchemist-arsenal-0.1.0-0.tar
-appcenter-cli install-fpk alchemist-arsenal-0.1.0-0.fpk
+docker load -i alchemist-arsenal-0.2.0-0.tar
+appcenter-cli install-fpk alchemist-arsenal-0.2.0-0.fpk
 ```
 
 应用通过飞牛统一网关访问，入口为 `/app/alchemist-arsenal`。网关会透传 `X-Trim-Userid`、`X-Trim-Username`、`X-Trim-Isadmin` 请求头，应用据此关联飞牛用户。
 
-> 镜像地址为 `ghcr.io/eastsirius/alchemist-arsenal`，版本标签 `0.1.0-0`。构建后可执行 `docker push ghcr.io/eastsirius/alchemist-arsenal:0.1.0-0` 发布（需先 `docker login ghcr.io`）。
+> 镜像地址为 `ghcr.io/eastsirius/alchemist-arsenal`，版本标签 `0.2.0-0`。构建后可执行 `docker push ghcr.io/eastsirius/alchemist-arsenal:0.2.0-0` 发布（需先 `docker login ghcr.io`）。
+
+### 3. Android APP
+
+前置环境：JDK 21 与 Android SDK（platform/build-tools 版本以 `web/android/variables.gradle` 为准）。
+
+```bash
+# 首次安装工具链（macOS，Homebrew）
+brew install openjdk@21
+brew install --cask android-commandlinetools
+export ANDROID_HOME="$HOME/Library/Android/sdk"
+sdkmanager --sdk_root="$ANDROID_HOME" --licenses
+sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
+
+# 构建 debug APK（默认）
+./scripts/build-android.sh
+
+# 提供签名环境变量后构建 release APK
+export ANDROID_KEYSTORE_PATH=/path/to/release.keystore
+export ANDROID_KEYSTORE_PASSWORD=...
+export ANDROID_KEY_ALIAS=...
+export ANDROID_KEY_PASSWORD=...
+./scripts/build-android.sh
+```
+
+产物位于 `dist/alchemist-arsenal-0.2.0-0-debug.apk`（release 无 `-debug` 后缀）。
+
+APP 内可添加多个服务器：
+
+- **标准部署**：输入地址后自动识别，使用账号密码换取 Bearer 令牌
+- **飞牛部署**：输入局域网地址与可选的 `https://<FNID>.fnos.net` 远程地址，在应用内 WebView 中打开
+
+服务器管理、远程访问与内置浏览器说明见 [移动端说明](docs/mobile.md)。
 
 ## 配置项
 
@@ -127,12 +164,14 @@ appcenter-cli install-fpk alchemist-arsenal-0.1.0-0.fpk
 | `COOKIE_SECURE` | `false` | HTTPS 部署时建议开启 |
 | `LOG_LEVEL` / `LOG_FORMAT` | `info` / `json` | 日志配置 |
 | `I18N_DEFAULT` | `zh-CN` | 默认语言 |
+| `SERVER_NAME` | `炼金术士的军火库` | 服务器显示名称，APP 添加服务器时展示 |
+| `CORS_ALLOWED_ORIGINS` | `https://localhost,http://localhost,capacitor://localhost` | APP 访问标准部署时允许的来源，逗号分隔；本地开发可追加 `http://localhost:5173` |
 | `ARSENAL_CONFIG` | 空 | 可选 YAML 配置文件路径 |
 | `DEV_FNOS_HTTP_ADDR` | 空 | 仅开发用：飞牛模式下额外监听 TCP，便于本地调试 |
 
 ## 版本说明
 
-应用版本为 `0.1.0-0`，符合飞牛 `fnpack` 的 `x.y.z[-整数]` 格式。`VERSION`、`web/package.json` 与 `deploy/fnos/manifest` 保持一致，可用 `scripts/check-version.sh` 校验。
+应用版本为 `0.2.0-0`，符合飞牛 `fnpack` 的 `x.y.z[-整数]` 格式。`VERSION`、`web/package.json` 与 `deploy/fnos/manifest` 保持一致，可用 `scripts/check-version.sh` 校验。
 
 ## 测试
 
@@ -143,7 +182,17 @@ go vet ./...
 go test ./...
 ```
 
-测试覆盖权限计算、密码哈希、对象存储、图标校验，以及 B/S / 飞牛两种模式的接口集成流程（初始化、自动创建军火库、邀请、角色、转让、超管模式、CSRF、标签树、容器树、物品与物品类、附属、出入库、操作日志、附件与图标上传）。
+测试覆盖权限计算、密码哈希、对象存储、图标校验，以及 B/S / 飞牛两种模式的接口集成流程（初始化、自动创建军火库、邀请、角色、转让、超管模式、CSRF、APP Bearer 令牌与 CORS、标签树、容器树、物品与物品类、附属、出入库、操作日志、附件与图标上传）。
+
+前端构建：
+
+```bash
+cd web
+npm ci
+npm run typecheck
+npm run build:web
+npm run build:app
+```
 
 ## 安全说明
 
@@ -158,4 +207,5 @@ go test ./...
 - [功能设计方案](docs/design.md)
 - [部署说明](docs/deployment.md)
 - [接口文档](docs/openapi.yaml)
+- [移动端说明](docs/mobile.md)
 - [业务错误码](docs/api-errors.md)

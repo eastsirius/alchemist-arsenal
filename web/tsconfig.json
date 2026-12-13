@@ -14,7 +14,8 @@
     "noEmit": true,
     "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*"]
+      "@/*": ["src/*"],
+      "@native": ["src/platform/native/web.ts"]
     },
     "types": ["vite/client"]
   },

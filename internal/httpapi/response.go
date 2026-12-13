@@ -17,11 +17,19 @@ const (
 	ctxPrincipal = "arsenal.principal"
 )
 
+// 认证方式。
+const (
+	AuthModeCookie = "cookie"
+	AuthModeBearer = "bearer"
+	AuthModeFnOS   = "fnos"
+)
+
 // Principal 是当前请求的已认证主体。
 type Principal struct {
 	User      *model.User
 	Session   *model.Session
 	TokenHash string
+	AuthMode  string
 }
 
 func currentUser(c *gin.Context) *model.User {

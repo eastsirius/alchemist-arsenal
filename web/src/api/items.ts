@@ -1,4 +1,4 @@
-import api, { appBase } from './client'
+import api, { apiBase } from './client'
 import type {
   Attachment,
   Item,
@@ -167,7 +167,7 @@ export const itemsApi = {
 
 export function itemClassPreviewUrl(workspaceId: number, classId: number, version?: string): string {
   const suffix = version ? `?v=${encodeURIComponent(version)}` : ''
-  return `${appBase()}api/v1/workspaces/${workspaceId}/item-classes/${classId}/preview${suffix}`
+  return `${apiBase()}/workspaces/${workspaceId}/item-classes/${classId}/preview${suffix}`
 }
 
 export function attachmentContentUrl(
@@ -177,5 +177,5 @@ export function attachmentContentUrl(
   download = false,
 ): string {
   const suffix = download ? '?download=1' : ''
-  return `${appBase()}api/v1/workspaces/${workspaceId}/item-classes/${classId}/attachments/${attachmentId}/content${suffix}`
+  return `${apiBase()}/workspaces/${workspaceId}/item-classes/${classId}/attachments/${attachmentId}/content${suffix}`
 }

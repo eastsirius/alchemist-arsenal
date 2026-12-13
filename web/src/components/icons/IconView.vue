@@ -2,7 +2,7 @@
   <el-icon v-if="icon.kind === 'builtin'" :size="size" class="arsenal-icon">
     <component :is="resolver(icon.key)" />
   </el-icon>
-  <img
+  <AuthedImage
     v-else-if="icon.kind === 'upload' && icon.id"
     :src="urlFor(icon.id)"
     class="arsenal-icon arsenal-icon-upload"
@@ -17,6 +17,7 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
 import type { IconRef } from '@/api/types'
+import AuthedImage from '@/components/base/AuthedImage.vue'
 
 withDefaults(
   defineProps<{

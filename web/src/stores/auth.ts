@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import api from '@/api/client'
+import api, { isBearerMode } from '@/api/client'
 import type { Me } from '@/api/types'
 
 export const useAuthStore = defineStore('auth', {
@@ -14,6 +14,10 @@ export const useAuthStore = defineStore('auth', {
     isPlatformAdmin: (state) => state.me?.user.is_platform_admin ?? false,
   },
   actions: {
+    setSession(me: Me) {
+      this.me = me
+      this.loaded = true
+    },
     async fetchMe() {
       const { data } = await api.get<Me>('/me')
       this.me = data
@@ -36,12 +40,18 @@ export const useAuthStore = defineStore('auth', {
       return data
     },
     async logout() {
-      try {
-        await api.post('/auth/logout')
-      } finally {
-        this.me = null
-        this.loaded = false
+      if (isBearerMode()) {
+        const { useServerStore } = await import('./server')
+        await useServerStore().logout()
+      } else {
+        try {
+          await api.post('/auth/logout')
+        } catch {
+          /* ignore */
+        }
       }
+      this.me = null
+      this.loaded = false
     },
     async changePassword(oldPassword: string, newPassword: string) {
       await api.post('/auth/password', {

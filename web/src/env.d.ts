@@ -6,6 +6,8 @@ declare module '*.vue' {
   export default component
 }
 
+declare const __APP_TARGET__: 'web' | 'app'
+
 declare global {
   interface Window {
     __ARSENAL_BASE__?: string

@@ -11,7 +11,7 @@
     <template v-else-if="itemClass">
       <div class="class-hero">
         <div class="preview-box">
-          <img
+          <AuthedImage
             v-if="itemClass.has_preview"
             :src="previewUrl"
             class="preview-image"
@@ -101,6 +101,7 @@ import { useI18n } from 'vue-i18n'
 import type { ItemClass } from '@/api/types'
 import { itemClassPreviewUrl, itemsApi } from '@/api/items'
 import { errorMessage } from '@/api/client'
+import AuthedImage from '@/components/base/AuthedImage.vue'
 import ItemStatusTag from './ItemStatusTag.vue'
 import PriceText from './PriceText.vue'
 import MarkdownView from '@/components/markdown/MarkdownView.vue'

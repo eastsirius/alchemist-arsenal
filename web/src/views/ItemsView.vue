@@ -17,8 +17,8 @@
           <p class="page-subtitle" style="margin: 6px 0 0">{{ workspace.name }}</p>
         </div>
         <div class="toolbar-spacer" />
-        <el-button @click="router.push({ name: 'workspace', params: { id } })">
-          {{ t('common.back') }}
+        <el-button v-if="canManage" type="primary" :icon="Plus" @click="createActive">
+          {{ tab === 'items' ? t('item.create') : t('itemClass.create') }}
         </el-button>
       </div>
 
@@ -72,14 +72,10 @@
               {{ t('common.search') }}
             </el-button>
             <el-button :icon="Refresh" @click="resetItemFilters">{{ t('common.reset') }}</el-button>
-            <div class="toolbar-spacer" />
-            <el-button v-if="canManage" type="primary" :icon="Plus" @click="createItemVisible = true">
-              {{ t('item.create') }}
-            </el-button>
           </div>
 
           <el-skeleton v-if="loadingItems" :rows="4" animated />
-          <el-empty v-else-if="items.items.length === 0" :description="t('item.empty')" />
+          <EmptyState v-else-if="items.items.length === 0" :description="t('item.empty')" />
           <div v-else class="item-grid">
             <article v-for="item in items.items" :key="item.id" class="item-card section-card">
               <div class="item-card-head">
@@ -176,14 +172,10 @@
               {{ t('common.search') }}
             </el-button>
             <el-button :icon="Refresh" @click="resetClassFilters">{{ t('common.reset') }}</el-button>
-            <div class="toolbar-spacer" />
-            <el-button v-if="canManage" type="primary" :icon="Plus" @click="openCreateClass">
-              {{ t('itemClass.create') }}
-            </el-button>
           </div>
 
           <el-skeleton v-if="loadingClasses" :rows="4" animated />
-          <el-empty v-else-if="classes.items.length === 0" :description="t('itemClass.empty')" />
+          <EmptyState v-else-if="classes.items.length === 0" :description="t('itemClass.empty')" />
           <div v-else class="class-grid">
             <article
               v-for="item in classes.items"
@@ -192,7 +184,7 @@
               @click="openClassDetail(item)"
             >
               <div class="class-preview">
-                <img
+                <AuthedImage
                   v-if="item.has_preview"
                   :src="classPreviewUrl(item)"
                   :alt="item.name"
@@ -331,6 +323,8 @@ import { itemClassPreviewUrl, itemsApi } from '@/api/items'
 import { errorMessage } from '@/api/client'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { toContainerOptions } from '@/components/items/containerOptions'
+import AuthedImage from '@/components/base/AuthedImage.vue'
+import EmptyState from '@/components/base/EmptyState.vue'
 import ItemStatusTag from '@/components/items/ItemStatusTag.vue'
 import PriceText from '@/components/items/PriceText.vue'
 import ItemDetailDrawer from '@/components/items/ItemDetailDrawer.vue'
@@ -632,6 +626,14 @@ async function editRemark(item: Item) {
     await reloadLists()
   } catch (err) {
     ElMessage.error(errorMessage(err))
+  }
+}
+
+function createActive() {
+  if (tab.value === 'items') {
+    createItemVisible.value = true
+  } else {
+    openCreateClass()
   }
 }
 

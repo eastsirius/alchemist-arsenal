@@ -32,7 +32,7 @@
           />
         </div>
 
-        <el-empty v-if="icons.length === 0" :image-size="48" :description="t('common.noUploaded')" />
+        <EmptyState v-if="icons.length === 0" compact :description="t('common.noUploaded')" />
 
         <div v-else class="icon-grid">
           <div v-for="icon in icons" :key="icon.id" class="icon-cell-wrap">
@@ -45,7 +45,7 @@
               :title="icon.original_name"
               @click="selectUpload(icon.id)"
             >
-              <img class="upload-thumb" :src="urlFor(icon.id)" alt="" />
+              <AuthedImage class="upload-thumb" :src="urlFor(icon.id)" alt="" />
             </button>
             <button
               type="button"
@@ -68,6 +68,8 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import type { BuiltinIcon, IconAsset, IconRef } from '@/api/types'
 import { errorMessage } from '@/api/client'
+import AuthedImage from '@/components/base/AuthedImage.vue'
+import EmptyState from '@/components/base/EmptyState.vue'
 
 const props = defineProps<{
   modelValue: IconRef

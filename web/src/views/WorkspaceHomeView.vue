@@ -20,7 +20,6 @@
           <p class="page-subtitle" style="margin: 8px 0 0">{{ workspace.description || t('common.none') }}</p>
         </div>
         <div class="toolbar-spacer" />
-        <el-button @click="router.push({ name: 'workspaces' })">{{ t('nav.backToList') }}</el-button>
         <el-button @click="router.push({ name: 'workspace-members', params: { id: id } })">
           {{ t('workspace.members') }}
         </el-button>

@@ -3,7 +3,7 @@
 - 应用中文名：炼金术士的军火库
 - 应用英文名：Alchemist's Arsenal
 - 代码项目名：alchemist-arsenal
-- 应用版本：0.1.0-0
+- 应用版本：0.2.0-0
 - 文档状态：已确认
 
 ## 一、总体方案
@@ -169,6 +169,7 @@
 前缀：`/api/v1`（飞牛模式同时支持 `/app/alchemist-arsenal/api/v1`）
 
 - 身份：`GET /me`、`POST /auth/login`、`POST /auth/logout`、`POST /auth/password`
+- APP 身份（仅 B/S）：`POST /auth/app/login`、`POST /auth/app/refresh`、`POST /auth/app/logout`
 - 初始化：`GET /system/public-info`、`POST /setup/admin`
 - 系统：`POST /system/super-admin-mode`
 - 军火库：`GET/POST /workspaces`、`GET/PATCH /workspaces/{id}`、`POST /workspaces/{id}/transfer`
@@ -206,11 +207,58 @@
 
 ## 十二、版本与镜像
 
-- 应用版本 `0.1.0-0`
-- `fnpack` 仅支持 `x.y.z[-整数]`，当前版本 `0.1.0-0` 直接兼容
-- 镜像地址：`ghcr.io/eastsirius/alchemist-arsenal`，版本标签 `0.1.0-0`
+- 应用版本 `0.2.0-0`
+- `fnpack` 仅支持 `x.y.z[-整数]`，当前版本 `0.2.0-0` 直接兼容
+- 镜像地址：`ghcr.io/eastsirius/alchemist-arsenal`，版本标签 `0.2.0-0`
 
-## 十三、后续扩展
+## 十三、多端前端与 Android APP
+
+### 13.1 运行形态
+
+| 形态 | 构建 | 认证 | 导航 |
+|---|---|---|---|
+| 独立 Web | `build:web`，内嵌 Go 二进制 | 本地账号 Cookie + CSRF | 桌面侧栏 / 手机底部标签 |
+| 飞牛桌面 Web | 同上，iframe `/app/alchemist-arsenal` | 飞牛网关 `X-Trim-*` | 桌面侧栏 |
+| 飞牛 APP 内嵌 | 同上 | 飞牛网关 `X-Trim-*` | 紧凑顶栏 + 底部标签 |
+| Android APP | `build:app` → `dist-app` → Capacitor | 标准部署 Bearer Token；飞牛部署 WebView | 手机底部标签 |
+
+前端使用 Vite 构建目标区分 Web 与 APP：
+
+- `@native` 在 Web 构建中解析为空实现，APP 构建中解析为 Capacitor 实现，保证 Web 产物不包含 Capacitor 代码。
+- 桌面与手机共用同一套页面与设计令牌，通过 `useLayout()` 切换壳层。
+- 飞牛 iframe 通过 `window.self !== window.top` 识别，按移动视口使用紧凑顶栏。
+
+### 13.2 认证
+
+- Web 保持 Cookie + CSRF 双提交。
+- Android APP 标准部署使用 `POST /auth/app/login` 换取不透明令牌，服务端仅存 SHA-256 哈希。
+- `sessions` 表增加 `client` 与 `device_name`；Cookie 只接受 `client=web`，Bearer 只接受 `client=app`。
+- Bearer 请求跳过 CSRF；401 时 APP 清除该服务器令牌并回到登录页。
+- 密码修改注销其他会话，APP 令牌随之失效。
+- 飞牛模式不注册 APP 令牌接口，`public-info.app_auth=false`。
+
+### 13.3 服务器管理
+
+- 服务器列表保存在设备本地，令牌保存在 Android 安全存储。
+- 每个服务器独立令牌与登录态；切换服务器时重置业务 store 与资源缓存。
+- 类型可自动识别：标准部署请求 `public-info`，飞牛部署请求应用入口。
+- 飞牛服务器支持局域网地址与 `https://<FNID>.fnos.net` 远程地址，优先局域网。
+- 飞牛服务器在应用内 WebView 中打开，支持文件选择、Cookie、返回键与 SSL 策略。
+
+### 13.4 CORS 与配置
+
+- 新增 `SERVER_NAME` 与 `CORS_ALLOWED_ORIGINS`。
+- 默认允许 `https://localhost`、`http://localhost`、`capacitor://localhost`；本地开发通过 `CORS_ALLOWED_ORIGINS` 追加。
+- 仅回显匹配来源，不使用 `*`；`OPTIONS` 预检返回 204。
+
+### 13.5 视觉与响应式
+
+- 现代炼金术主题：羊皮纸底、深棕文字、黄铜强调；标题衬线、正文无衬线。
+- 浅色/深色双令牌，默认跟随系统，可手动切换。
+- 桌面使用左侧栏与高密度列表；手机将列表降级为卡片，底部标签栏承载主要模块。
+- 移动端弹窗与抽屉全屏，适配安全区。
+
+## 十四、后续扩展
 
 - 容器/标签/物品类手动排序、拖拽排序（数据表已预留 `sort_order`）
 - 物品直接关联标签（当前通过物品类标签间接标注）

@@ -1,7 +1,9 @@
-import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { createRouter, createWebHashHistory, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { appBase } from '@/api/client'
+import { isAppBuild } from '@/platform/target'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
+import { useServerStore } from '@/stores/server'
 
 const routes: RouteRecordRaw[] = [
   {
@@ -21,6 +23,30 @@ const routes: RouteRecordRaw[] = [
     name: 'error',
     component: () => import('@/views/ErrorView.vue'),
     meta: { public: true },
+  },
+  {
+    path: '/app/servers',
+    name: 'app-servers',
+    component: () => import('@/views/app/ServerListView.vue'),
+    meta: { appOnly: true, bare: true },
+  },
+  {
+    path: '/app/servers/new',
+    name: 'server-new',
+    component: () => import('@/views/app/ServerEditView.vue'),
+    meta: { appOnly: true, bare: true },
+  },
+  {
+    path: '/app/servers/:id/edit',
+    name: 'server-edit',
+    component: () => import('@/views/app/ServerEditView.vue'),
+    meta: { appOnly: true, bare: true },
+  },
+  {
+    path: '/app/servers/:id/login',
+    name: 'server-login',
+    component: () => import('@/views/app/ServerLoginView.vue'),
+    meta: { appOnly: true, bare: true, public: true },
   },
   {
     path: '/',
@@ -73,11 +99,11 @@ const routes: RouteRecordRaw[] = [
 ]
 
 const router = createRouter({
-  history: createWebHistory(appBase()),
+  history: isAppBuild ? createWebHashHistory() : createWebHistory(appBase()),
   routes,
 })
 
-router.beforeEach(async (to) => {
+async function webGuard(to: import('vue-router').RouteLocationNormalized) {
   const app = useAppStore()
   if (!app.loaded) {
     try {
@@ -109,6 +135,92 @@ router.beforeEach(async (to) => {
     }
   }
   return true
+}
+
+async function appGuard(to: import('vue-router').RouteLocationNormalized) {
+  const server = useServerStore()
+  if (!server.ready) {
+    await server.init()
+  }
+
+  if (!server.activeId) {
+    if (to.name === 'app-servers' || to.name === 'server-new') return true
+    return { name: 'app-servers' }
+  }
+
+  const active = server.activeServer
+  if (!active) return { name: 'app-servers' }
+
+  if (active.kind === 'fnos') {
+    if (to.name === 'app-servers' || to.name === 'server-new' || to.name === 'server-edit') {
+      return true
+    }
+    return { name: 'app-servers' }
+  }
+
+  if (to.name === 'app-servers' || to.name === 'server-new' || to.name === 'server-edit') {
+    return true
+  }
+
+  const app = useAppStore()
+  if (!app.loaded) {
+    try {
+      await app.loadPublicInfo(true)
+    } catch {
+      return {
+        name: 'server-login',
+        params: { id: server.activeId },
+        query: { redirect: to.fullPath },
+      }
+    }
+  }
+  if (app.mode === 'fnos') {
+    return { name: 'app-servers' }
+  }
+  if (app.setupRequired) {
+    return to.name === 'setup' ? true : { name: 'setup' }
+  }
+  if (to.name === 'setup') {
+    return { name: 'workspaces' }
+  }
+
+  if (!server.token) {
+    return {
+      name: 'server-login',
+      params: { id: server.activeId },
+      query: { redirect: to.fullPath },
+    }
+  }
+  if (to.name === 'login') {
+    return { name: 'workspaces' }
+  }
+  if (to.meta.public) {
+    return true
+  }
+
+  const auth = useAuthStore()
+  if (!auth.loaded) {
+    try {
+      await auth.fetchMe()
+    } catch {
+      return {
+        name: 'server-login',
+        params: { id: server.activeId },
+        query: { redirect: to.fullPath },
+      }
+    }
+  }
+  return true
+}
+
+router.beforeEach(async (to) => {
+  if (to.meta.appOnly && !isAppBuild) {
+    return { name: 'workspaces' }
+  }
+  if (isAppBuild) {
+    return appGuard(to)
+  }
+  return webGuard(to)
 })
 
 export default router

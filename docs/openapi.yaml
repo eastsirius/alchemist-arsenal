@@ -1,13 +1,14 @@
 openapi: 3.0.3
 info:
   title: 炼金术士的军火库 API
-  version: 0.1.0-0
+  version: 0.2.0-0
   description: |
     应用同时支持两种运行形态：
-    - standalone：本地账号 + 会话 Cookie
+    - standalone：本地账号 + 会话 Cookie（Web）或 Bearer 令牌（Android APP）
     - fnos：飞牛统一网关信任请求头（X-Trim-Userid / X-Trim-Username / X-Trim-Isadmin）
 
     前缀为 `/api/v1`；飞牛模式下同样支持 `/app/alchemist-arsenal/api/v1`。
+    APP 令牌接口仅在 standalone 模式注册；Bearer 请求无需 CSRF 头。
 servers:
   - url: /api/v1
     description: 默认前缀
@@ -123,6 +124,80 @@ paths:
         '204':
           description: 修改成功
         '400':
+          $ref: '#/components/responses/Error'
+
+  /auth/app/login:
+    post:
+      tags: [auth]
+      summary: APP 登录并获取 Bearer 令牌（仅 standalone）
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username:
+                  type: string
+                password:
+                  type: string
+                device_name:
+                  type: string
+                  description: 设备名称，最长 128 字符
+      responses:
+        '200':
+          description: 登录成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                  expires_at:
+                    type: string
+                    format: date-time
+                  me:
+                    $ref: '#/components/schemas/Me'
+        '401':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+
+  /auth/app/refresh:
+    post:
+      tags: [auth]
+      summary: 轮换 APP 令牌（仅 standalone）
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 新令牌
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                  expires_at:
+                    type: string
+                    format: date-time
+        '401':
+          $ref: '#/components/responses/Error'
+
+  /auth/app/logout:
+    post:
+      tags: [auth]
+      summary: 注销当前 APP 令牌（仅 standalone）
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: 已注销
+        '401':
           $ref: '#/components/responses/Error'
 
   /me:
@@ -1561,9 +1636,14 @@ components:
       in: header
       name: X-Trim-Userid
       description: 飞牛统一网关透传的当前用户 UID（同时需要 X-Trim-Username）
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Android APP 令牌，仅 standalone 模式可用
 
   security:
     - cookieAuth: []
+    - bearerAuth: []
     - gatewayHeaders: []
 
   responses:
@@ -1591,6 +1671,11 @@ components:
     PublicInfo:
       type: object
       properties:
+        app:
+          type: string
+          example: alchemist-arsenal
+        server_name:
+          type: string
         version:
           type: string
         mode:
@@ -1599,6 +1684,9 @@ components:
         auth_source:
           type: string
           enum: [local, fnos]
+        app_auth:
+          type: boolean
+          description: 是否支持 APP Bearer 令牌登录
         setup_required:
           type: boolean
         locales:
