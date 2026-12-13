@@ -45,32 +45,12 @@
         </el-form>
       </div>
 
-      <div class="section-card">
-        <h3 class="section-title">{{ t('workspace.transfer') }}</h3>
-        <p class="section-hint">{{ t('workspace.transferHint') }}</p>
-        <div style="display: flex; gap: 12px; flex-wrap: wrap">
-          <el-input v-model="transferUsername" :placeholder="t('workspace.transferTo')" style="max-width: 320px" />
-          <el-button type="danger" plain @click="transferDialog = true">{{ t('workspace.transfer') }}</el-button>
-        </div>
-      </div>
-
       <div class="section-card danger-zone">
         <h3 class="section-title">{{ t('workspace.dangerZone') }}</h3>
         <p class="section-hint">{{ t('workspace.deleteHint') }}</p>
         <el-button type="danger" @click="deleteDialog = true">{{ t('workspace.deleteTitle') }}</el-button>
       </div>
     </template>
-
-    <el-dialog v-model="transferDialog" :title="t('workspace.transferConfirm')" width="420px">
-      <p>{{ t('workspace.transferHint') }}</p>
-      <p style="font-weight: 600">{{ transferUsername }}</p>
-      <template #footer>
-        <el-button @click="transferDialog = false">{{ t('common.cancel') }}</el-button>
-        <el-button type="danger" :loading="transferring" @click="doTransfer">
-          {{ t('workspace.transferConfirm') }}
-        </el-button>
-      </template>
-    </el-dialog>
 
     <el-dialog v-model="deleteDialog" :title="t('workspace.deleteConfirmTitle')" width="460px">
       <p class="section-hint">{{ t('workspace.deleteConfirmHint', { name: workspace?.name || '' }) }}</p>
@@ -109,9 +89,6 @@ const workspaces = useWorkspaceStore()
 const id = Number(route.params.id)
 const loading = ref(false)
 const saving = ref(false)
-const transferring = ref(false)
-const transferDialog = ref(false)
-const transferUsername = ref('')
 const deleting = ref(false)
 const deleteDialog = ref(false)
 const deleteName = ref('')
@@ -181,24 +158,6 @@ async function deleteWorkspace() {
     ElMessage.error(errorMessage(err))
   } finally {
     deleting.value = false
-  }
-}
-
-async function doTransfer() {
-  if (!transferUsername.value.trim()) {
-    ElMessage.warning(t('errors.username_required'))
-    return
-  }
-  transferring.value = true
-  try {
-    workspace.value = await workspaces.transfer(id, transferUsername.value.trim())
-    transferDialog.value = false
-    ElMessage.success(t('workspace.transferred'))
-    router.replace({ name: 'workspace', params: { id } })
-  } catch (err) {
-    ElMessage.error(errorMessage(err))
-  } finally {
-    transferring.value = false
   }
 }
 </script>

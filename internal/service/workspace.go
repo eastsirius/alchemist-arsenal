@@ -246,6 +246,25 @@ func (s *Service) UpdateWorkspace(ctx context.Context, user *model.User, id int6
 	return &view, nil
 }
 
+// WorkspaceStats 返回军火库概览统计。
+func (s *Service) WorkspaceStats(ctx context.Context, user *model.User, id int64) (*store.WorkspaceStats, error) {
+	ws, err := s.store.WorkspaceByID(ctx, id)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, apperr.NotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	role, err := s.effectiveRole(ctx, user, ws)
+	if err != nil {
+		return nil, err
+	}
+	if !permission.CanView(role) {
+		return nil, apperr.NotFound
+	}
+	return s.store.WorkspaceStats(ctx, id)
+}
+
 // DeleteWorkspace 删除军火库及其全部业务数据（仅所有者）。
 func (s *Service) DeleteWorkspace(ctx context.Context, user *model.User, id int64) error {
 	ws, err := s.store.WorkspaceByID(ctx, id)

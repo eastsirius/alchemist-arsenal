@@ -592,6 +592,11 @@ textarea {
   font-variant-numeric: tabular-nums;
 }
 
+.stat-tile small {
+  color: var(--text-3);
+  font-size: 10.5px;
+}
+
 /* ---------- 认证页 ---------- */
 
 .auth-page {
@@ -1035,4 +1040,89 @@ textarea {
   border-top: 1px solid var(--border);
   border-radius: 0 0 8px 8px;
   color: var(--brass);
+}
+
+/* 类型管理（标签/容器） */
+.type-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.type-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.type-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 170px;
+  min-height: 170px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.type-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.type-card-head h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.type-count {
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--canvas-deep);
+  color: var(--text-3);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.type-card p {
+  display: -webkit-box;
+  min-height: 2.6em;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.6;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.type-card-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+/* 模块标签页：统一标签宽度，避免“容器 / 容器类型”大小不一致 */
+.module-tabs .el-tabs__item {
+  min-width: 84px;
+  text-align: center;
 }

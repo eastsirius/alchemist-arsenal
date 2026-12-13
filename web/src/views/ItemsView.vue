@@ -11,18 +11,7 @@
     </el-result>
 
     <template v-else>
-      <div class="toolbar">
-        <div style="min-width: 0">
-          <h2 class="page-title" style="margin: 0">{{ t('module.items') }}</h2>
-          <p class="page-subtitle" style="margin: 6px 0 0">{{ workspace.name }}</p>
-        </div>
-        <div class="toolbar-spacer" />
-        <el-button v-if="canManage" type="primary" :icon="Plus" @click="createActive">
-          {{ tab === 'items' ? t('item.create') : t('itemClass.create') }}
-        </el-button>
-      </div>
-
-      <el-tabs v-model="tab" class="items-tabs" @tab-change="onTabChange">
+      <el-tabs v-model="tab" class="items-tabs module-tabs" @tab-change="onTabChange">
         <el-tab-pane :label="t('item.tabItems')" name="items">
           <div class="filter-card section-card">
             <el-input
@@ -72,6 +61,10 @@
               {{ t('common.search') }}
             </el-button>
             <el-button :icon="Refresh" @click="resetItemFilters">{{ t('common.reset') }}</el-button>
+            <div class="toolbar-spacer" />
+            <el-button v-if="canManage" type="primary" :icon="Plus" @click="createItemVisible = true">
+              {{ t('item.create') }}
+            </el-button>
           </div>
 
           <el-skeleton v-if="loadingItems" :rows="4" animated />
@@ -172,6 +165,10 @@
               {{ t('common.search') }}
             </el-button>
             <el-button :icon="Refresh" @click="resetClassFilters">{{ t('common.reset') }}</el-button>
+            <div class="toolbar-spacer" />
+            <el-button v-if="canManage" type="primary" :icon="Plus" @click="openCreateClass">
+              {{ t('itemClass.create') }}
+            </el-button>
           </div>
 
           <el-skeleton v-if="loadingClasses" :rows="4" animated />
@@ -626,14 +623,6 @@ async function editRemark(item: Item) {
     await reloadLists()
   } catch (err) {
     ElMessage.error(errorMessage(err))
-  }
-}
-
-function createActive() {
-  if (tab.value === 'items') {
-    createItemVisible.value = true
-  } else {
-    openCreateClass()
   }
 }
 

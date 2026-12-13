@@ -11,57 +11,81 @@
     </el-result>
 
     <template v-else>
-      <div class="toolbar">
-        <div style="min-width: 0">
-          <h2 class="page-title" style="margin: 0">{{ t('module.tags') }}</h2>
-          <p class="page-subtitle" style="margin: 6px 0 0">{{ workspace.name }}</p>
-        </div>
-        <div class="toolbar-spacer" />
-      </div>
+      <el-tabs v-model="tab" class="module-tabs">
+        <el-tab-pane :label="t('label.tabLabels')" name="labels">
+          <div v-if="types.length === 0" class="section-card">
+            <EmptyState :description="t('label.noTypes')">
+              <el-button v-if="canManage" type="primary" @click="openCreateType">
+                {{ t('label.newType') }}
+              </el-button>
+            </EmptyState>
+          </div>
 
-      <div class="tags-layout">
-        <LabelTypePanel
-          :types="types"
-          :active-id="activeTypeId"
-          :can-manage="canManage"
-          :loading="loadingTypes"
-          @select="selectType"
-          @create="openCreateType"
-          @edit="openEditType"
-          @remove="removeType"
-        />
-
-        <section class="section-card tags-main">
-          <template v-if="activeType">
-            <div class="tags-main-head">
-              <div style="min-width: 0">
-                <h3 class="section-title" style="margin: 0">{{ activeType.name }}</h3>
-                <p class="section-hint" style="margin: 6px 0 0">
-                  {{ activeType.description || t('common.none') }}
-                </p>
-              </div>
+          <template v-else>
+            <div class="type-bar">
+              <el-select
+                :model-value="activeTypeId ?? undefined"
+                :placeholder="t('label.selectType')"
+                style="width: 240px"
+                @change="selectType"
+              >
+                <el-option
+                  v-for="type in types"
+                  :key="type.id"
+                  :value="type.id"
+                  :label="`${type.name} · ${type.label_count}`"
+                />
+              </el-select>
+              <div class="toolbar-spacer" />
               <el-button v-if="canManage" type="primary" :icon="Plus" @click="openCreateLabel(null)">
                 {{ t('label.newLabel') }}
               </el-button>
             </div>
 
-            <el-skeleton v-if="loadingTree" :rows="4" animated />
-            <EmptyState v-else-if="nodes.length === 0" :description="t('label.emptyTree')" />
-            <LabelTree
-              v-else
-              :key="treeKey"
-              :nodes="nodes"
-              :workspace-id="id"
-              :can-manage="canManage"
-              @add-child="openCreateLabel"
-              @edit="openEditLabel"
-              @remove="removeLabel"
-            />
+            <section class="section-card tags-main">
+              <el-skeleton v-if="loadingTree" :rows="4" animated />
+              <EmptyState v-else-if="nodes.length === 0" :description="t('label.emptyTree')" />
+              <LabelTree
+                v-else
+                :key="treeKey"
+                :nodes="nodes"
+                :workspace-id="id"
+                :can-manage="canManage"
+                @add-child="openCreateLabel"
+                @edit="openEditLabel"
+                @remove="removeLabel"
+              />
+            </section>
           </template>
+        </el-tab-pane>
 
-          <EmptyState v-else :description="t('label.selectType')" />
-        </section>
-      </div>
+        <el-tab-pane :label="t('label.tabTypes')" name="types">
+          <div class="type-bar">
+            <div class="toolbar-spacer" />
+            <el-button v-if="canManage" type="primary" :icon="Plus" @click="openCreateType">
+              {{ t('label.newType') }}
+            </el-button>
+          </div>
+
+          <el-skeleton v-if="loadingTypes" :rows="3" animated />
+          <EmptyState v-else-if="types.length === 0" :description="t('label.noTypes')" />
+          <div v-else class="type-grid">
+            <article v-for="type in types" :key="type.id" class="type-card">
+              <div class="type-card-head">
+                <h3>{{ type.name }}</h3>
+                <span class="type-count">{{ type.label_count }}</span>
+              </div>
+              <p>{{ type.description || t('common.none') }}</p>
+              <div v-if="canManage" class="type-card-actions">
+                <el-button size="small" @click="openEditType(type)">{{ t('common.edit') }}</el-button>
+                <el-button size="small" text type="danger" @click="removeType(type)">
+                  {{ t('common.delete') }}
+                </el-button>
+              </div>
+            </article>
+          </div>
+        </el-tab-pane>
+      </el-tabs>
 
       <LabelTypeDialog
         v-model="typeDialogVisible"
@@ -92,7 +116,6 @@ import type { Label, LabelType, Workspace } from '@/api/types'
 import { labelsApi } from '@/api/labels'
 import { errorMessage } from '@/api/client'
 import { useWorkspaceStore } from '@/stores/workspace'
-import LabelTypePanel from '@/components/labels/LabelTypePanel.vue'
 import LabelTree from '@/components/labels/LabelTree.vue'
 import LabelTypeDialog from '@/components/labels/LabelTypeDialog.vue'
 import LabelEditDialog from '@/components/labels/LabelEditDialog.vue'
@@ -110,6 +133,7 @@ const loadingWorkspace = ref(false)
 const types = ref<LabelType[]>([])
 const loadingTypes = ref(false)
 const activeTypeId = ref<number | null>(null)
+const tab = ref('labels')
 
 const nodes = ref<Label[]>([])
 const loadingTree = ref(false)
@@ -217,6 +241,7 @@ async function onTypeSaved(saved: LabelType) {
   await loadTypes()
   if (!wasEditing) {
     activeTypeId.value = saved.id
+    tab.value = 'labels'
     syncTypeQuery()
     await loadTree()
   } else {
@@ -310,38 +335,18 @@ watch(
 </script>
 
 <style scoped>
-.tags-layout {
-  display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-
 .tags-main {
   min-width: 0;
   min-height: 360px;
 }
 
-.tags-main-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
 @media (max-width: 720px) {
-  .tags-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .tags-main-head {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
   .tags-main {
     min-height: 240px;
+  }
+
+  .type-bar .el-select {
+    width: 100% !important;
   }
 }
 </style>

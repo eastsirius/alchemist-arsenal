@@ -333,6 +333,22 @@ paths:
         '404':
           $ref: '#/components/responses/Error'
 
+  /workspaces/{id}/stats:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      tags: [workspace]
+      summary: 军火库概览统计
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceStats'
+        '404':
+          $ref: '#/components/responses/Error'
+
   /workspaces/{id}/transfer:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -774,7 +790,7 @@ paths:
   /system/container-icons:
     get:
       tags: [container]
-      summary: 货柜类型内置图标目录
+      summary: 容器类型内置图标目录
       responses:
         '200':
           description: OK
@@ -790,7 +806,7 @@ paths:
       - $ref: '#/components/parameters/WorkspaceId'
     get:
       tags: [container]
-      summary: 货柜类型列表
+      summary: 容器类型列表
       responses:
         '200':
           description: OK
@@ -802,7 +818,7 @@ paths:
                   $ref: '#/components/schemas/ContainerType'
     post:
       tags: [container]
-      summary: 新建货柜类型（管理员及以上）
+      summary: 新建容器类型（管理员及以上）
       requestBody:
         required: true
         content:
@@ -825,7 +841,7 @@ paths:
       - $ref: '#/components/parameters/ContainerTypeId'
     patch:
       tags: [container]
-      summary: 修改货柜类型（管理员及以上）
+      summary: 修改容器类型（管理员及以上）
       requestBody:
         required: true
         content:
@@ -843,7 +859,7 @@ paths:
           $ref: '#/components/responses/Error'
     delete:
       tags: [container]
-      summary: 删除空货柜类型（管理员及以上）；类型下仍有容器时返回 409
+      summary: 删除空容器类型（管理员及以上）；类型下仍有容器时返回 409
       responses:
         '204':
           description: 已删除
@@ -947,7 +963,7 @@ paths:
       - $ref: '#/components/parameters/WorkspaceId'
     get:
       tags: [container]
-      summary: 已上传的货柜类型图标列表
+      summary: 已上传的容器类型图标列表
       responses:
         '200':
           description: OK
@@ -959,7 +975,7 @@ paths:
                   $ref: '#/components/schemas/ContainerIcon'
     post:
       tags: [container]
-      summary: 上传货柜类型图标（管理员及以上）
+      summary: 上传容器类型图标（管理员及以上）
       requestBody:
         required: true
         content:
@@ -987,7 +1003,7 @@ paths:
       - $ref: '#/components/parameters/ContainerIconId'
     get:
       tags: [container]
-      summary: 读取货柜类型图标文件
+      summary: 读取容器类型图标文件
       responses:
         '200':
           description: 图片二进制
@@ -1010,7 +1026,7 @@ paths:
           $ref: '#/components/responses/Error'
     delete:
       tags: [container]
-      summary: 删除未被引用的货柜类型图标（管理员及以上）
+      summary: 删除未被引用的容器类型图标（管理员及以上）
       responses:
         '204':
           description: 已删除
@@ -1712,6 +1728,26 @@ components:
               type: string
             object_store:
               type: string
+
+    WorkspaceStats:
+      type: object
+      properties:
+        item_total:
+          type: integer
+        item_in_use:
+          type: integer
+        item_out_stock:
+          type: integer
+        item_deprecated:
+          type: integer
+        item_classes:
+          type: integer
+        containers:
+          type: integer
+        labels:
+          type: integer
+        members:
+          type: integer
 
     User:
       type: object

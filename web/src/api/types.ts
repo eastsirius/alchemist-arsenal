@@ -48,6 +48,17 @@ export interface Workspace {
   updated_at: string
 }
 
+export interface WorkspaceStats {
+  item_total: number
+  item_in_use: number
+  item_out_stock: number
+  item_deprecated: number
+  item_classes: number
+  containers: number
+  labels: number
+  members: number
+}
+
 export interface WorkspaceMember {
   user_id: number
   username: string

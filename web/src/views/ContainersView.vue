@@ -11,51 +11,61 @@
     </el-result>
 
     <template v-else>
-      <div class="toolbar">
-        <div style="min-width: 0">
-          <h2 class="page-title" style="margin: 0">{{ t('module.containers') }}</h2>
-          <p class="page-subtitle" style="margin: 6px 0 0">{{ workspace.name }}</p>
-        </div>
-        <div class="toolbar-spacer" />
-      </div>
-
-      <div class="containers-layout">
-        <ContainerTypePanel
-          :types="types"
-          :workspace-id="id"
-          :can-manage="canManage"
-          :loading="loadingTypes"
-          @create="openCreateType"
-          @edit="openEditType"
-          @remove="removeType"
-        />
-
-        <section class="section-card containers-main">
-          <div class="containers-main-head">
-            <div style="min-width: 0">
-              <h3 class="section-title" style="margin: 0">{{ t('container.treeTitle') }}</h3>
-              <p class="section-hint" style="margin: 6px 0 0">{{ t('container.treeHint') }}</p>
-            </div>
+      <el-tabs v-model="tab" class="module-tabs">
+        <el-tab-pane :label="t('container.tabContainers')" name="containers">
+          <div class="type-bar">
+            <p class="section-hint" style="margin: 0">{{ t('container.treeHint') }}</p>
+            <div class="toolbar-spacer" />
             <el-button v-if="canManage" type="primary" :icon="Plus" @click="openCreateContainer(null)">
               {{ t('container.newContainer') }}
             </el-button>
           </div>
 
-          <el-skeleton v-if="loadingTree" :rows="4" animated />
-          <EmptyState v-else-if="nodes.length === 0" :description="t('container.emptyTree')" />
-          <ContainerTree
-            v-else
-            :key="treeKey"
-            :nodes="nodes"
-            :workspace-id="id"
-            :can-manage="canManage"
-            @add-child="openCreateContainer"
-            @edit="openEditContainer"
-            @move="openMoveContainer"
-            @remove="removeContainer"
-          />
-        </section>
-      </div>
+          <section class="section-card containers-main">
+            <el-skeleton v-if="loadingTree" :rows="4" animated />
+            <EmptyState v-else-if="nodes.length === 0" :description="t('container.emptyTree')" />
+            <ContainerTree
+              v-else
+              :key="treeKey"
+              :nodes="nodes"
+              :workspace-id="id"
+              :can-manage="canManage"
+              @add-child="openCreateContainer"
+              @edit="openEditContainer"
+              @move="openMoveContainer"
+              @remove="removeContainer"
+            />
+          </section>
+        </el-tab-pane>
+
+        <el-tab-pane :label="t('container.tabTypes')" name="types">
+          <div class="type-bar">
+            <div class="toolbar-spacer" />
+            <el-button v-if="canManage" type="primary" :icon="Plus" @click="openCreateType">
+              {{ t('container.newType') }}
+            </el-button>
+          </div>
+
+          <el-skeleton v-if="loadingTypes" :rows="3" animated />
+          <EmptyState v-else-if="types.length === 0" :description="t('container.noTypes')" />
+          <div v-else class="type-grid">
+            <article v-for="type in types" :key="type.id" class="type-card">
+              <div class="type-card-head">
+                <ContainerIcon :icon="type.icon" :workspace-id="id" :size="18" />
+                <h3>{{ type.name }}</h3>
+                <span class="type-count">{{ type.container_count }}</span>
+              </div>
+              <p>{{ type.description || t('common.none') }}</p>
+              <div v-if="canManage" class="type-card-actions">
+                <el-button size="small" @click="openEditType(type)">{{ t('common.edit') }}</el-button>
+                <el-button size="small" text type="danger" @click="removeType(type)">
+                  {{ t('common.delete') }}
+                </el-button>
+              </div>
+            </article>
+          </div>
+        </el-tab-pane>
+      </el-tabs>
 
       <ContainerTypeDialog
         v-model="typeDialogVisible"
@@ -93,7 +103,7 @@ import type { Container, ContainerType, Workspace } from '@/api/types'
 import { containersApi } from '@/api/containers'
 import { errorMessage } from '@/api/client'
 import { useWorkspaceStore } from '@/stores/workspace'
-import ContainerTypePanel from '@/components/containers/ContainerTypePanel.vue'
+import ContainerIcon from '@/components/containers/ContainerIcon.vue'
 import ContainerTree from '@/components/containers/ContainerTree.vue'
 import ContainerTypeDialog from '@/components/containers/ContainerTypeDialog.vue'
 import ContainerEditDialog from '@/components/containers/ContainerEditDialog.vue'
@@ -111,6 +121,7 @@ const loadingWorkspace = ref(false)
 
 const types = ref<ContainerType[]>([])
 const loadingTypes = ref(false)
+const tab = ref('containers')
 
 const nodes = ref<Container[]>([])
 const loadingTree = ref(false)
@@ -280,36 +291,12 @@ watch(
 </script>
 
 <style scoped>
-.containers-layout {
-  display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-
 .containers-main {
   min-width: 0;
   min-height: 360px;
 }
 
-.containers-main-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
 @media (max-width: 720px) {
-  .containers-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .containers-main-head {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
   .containers-main {
     min-height: 240px;
   }

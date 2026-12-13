@@ -11,50 +11,50 @@
     </el-result>
 
     <template v-else>
-      <div class="toolbar">
-        <div style="min-width: 0">
-          <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 10px">
-            <h2 class="page-title" style="margin: 0">{{ workspace.name }}</h2>
-            <RoleTag :role="workspace.my_role" />
-          </div>
-          <p class="page-subtitle" style="margin: 8px 0 0">{{ workspace.description || t('common.none') }}</p>
+      <div class="stat-grid">
+        <div class="stat-tile">
+          <span>{{ t('stats.itemsTotal') }}</span>
+          <b>{{ stats?.item_total ?? 0 }}</b>
+          <small>{{ t('stats.itemUnit') }}</small>
         </div>
-        <div class="toolbar-spacer" />
-        <el-button @click="router.push({ name: 'workspace-members', params: { id: id } })">
-          {{ t('workspace.members') }}
-        </el-button>
-        <el-button
-          v-if="workspace.can_manage"
-          type="primary"
-          @click="router.push({ name: 'workspace-settings', params: { id: id } })"
-        >
-          {{ t('workspace.settings') }}
-        </el-button>
-      </div>
-
-      <div class="section-card" style="margin-bottom: 16px">
-        <div class="workspace-card-meta" style="font-size: 13px">
-          <span>{{ t('workspace.owner') }}：{{ workspace.owner_name || '—' }}</span>
-          <span>{{ t('workspace.globalRole') }}：{{ t(`role.${workspace.global_role}`) }}</span>
+        <div class="stat-tile">
+          <span>{{ t('stats.inUse') }}</span>
+          <b>{{ stats?.item_in_use ?? 0 }}</b>
+          <small>{{ t('stats.itemUnit') }}</small>
+        </div>
+        <div class="stat-tile">
+          <span>{{ t('stats.outStock') }}</span>
+          <b>{{ stats?.item_out_stock ?? 0 }}</b>
+          <small>{{ t('stats.itemUnit') }}</small>
+        </div>
+        <div class="stat-tile">
+          <span>{{ t('stats.deprecated') }}</span>
+          <b>{{ stats?.item_deprecated ?? 0 }}</b>
+          <small>{{ t('stats.itemUnit') }}</small>
         </div>
       </div>
 
-      <div class="module-grid">
-        <router-link
-          v-for="module in modules"
-          :key="module.key"
-          :to="{ name: `workspace-${module.key}`, params: { id } }"
-          class="module-card"
-        >
-          <h3>{{ t(`module.${module.key}`) }}</h3>
-          <p>{{ t(`module.${module.desc}`) }}</p>
-          <el-tag v-if="module.ready" size="small" type="success" effect="plain">
-            {{ t('module.ready') }}
-          </el-tag>
-          <el-tag v-else size="small" type="info" effect="plain">
-            {{ t('module.placeholder') }}
-          </el-tag>
-        </router-link>
+      <div class="stat-grid" style="margin-top: 12px">
+        <div class="stat-tile">
+          <span>{{ t('stats.itemClasses') }}</span>
+          <b>{{ stats?.item_classes ?? 0 }}</b>
+          <small>{{ t('stats.unit') }}</small>
+        </div>
+        <div class="stat-tile">
+          <span>{{ t('stats.containers') }}</span>
+          <b>{{ stats?.containers ?? 0 }}</b>
+          <small>{{ t('stats.unit') }}</small>
+        </div>
+        <div class="stat-tile">
+          <span>{{ t('stats.labels') }}</span>
+          <b>{{ stats?.labels ?? 0 }}</b>
+          <small>{{ t('stats.unit') }}</small>
+        </div>
+        <div class="stat-tile">
+          <span>{{ t('stats.members') }}</span>
+          <b>{{ stats?.members ?? 0 }}</b>
+          <small>{{ t('stats.personUnit') }}</small>
+        </div>
       </div>
     </template>
   </div>
@@ -65,10 +65,9 @@ import { onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useI18n } from 'vue-i18n'
-import RoleTag from '@/components/RoleTag.vue'
+import api, { errorMessage } from '@/api/client'
+import type { Workspace, WorkspaceStats } from '@/api/types'
 import { useWorkspaceStore } from '@/stores/workspace'
-import type { Workspace } from '@/api/types'
-import { errorMessage } from '@/api/client'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -77,20 +76,18 @@ const workspaces = useWorkspaceStore()
 
 const loading = ref(false)
 const workspace = ref<Workspace | null>(null)
+const stats = ref<WorkspaceStats | null>(null)
 const id = ref(Number(route.params.id))
-
-const modules = [
-  { key: 'containers', desc: 'containersDesc', ready: true },
-  { key: 'tags', desc: 'tagsDesc', ready: true },
-  { key: 'items', desc: 'itemsDesc', ready: true },
-]
 
 async function load() {
   loading.value = true
   workspace.value = null
+  stats.value = null
   try {
     workspace.value = await workspaces.get(id.value)
     workspaces.remember(id.value)
+    const { data } = await api.get<WorkspaceStats>(`/workspaces/${id.value}/stats`)
+    stats.value = data
   } catch (err) {
     ElMessage.error(errorMessage(err))
   } finally {

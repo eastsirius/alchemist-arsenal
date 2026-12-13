@@ -85,14 +85,14 @@ APP Bearer 认证复用 `INVALID_CREDENTIALS`、`UNAUTHORIZED` 与 `RATE_LIMITED
 | 400 | `LABEL_ICON_INVALID` | 图标文件无效 |
 | 409 | `LABEL_ICON_IN_USE` | 图标正在被标签使用 |
 
-## 收纳容器
+## 容器
 
 | HTTP | Code | 说明 |
 |---|---|---|
-| 404 | `CONTAINER_TYPE_NOT_FOUND` | 货柜类型不存在 |
+| 404 | `CONTAINER_TYPE_NOT_FOUND` | 容器类型不存在 |
 | 404 | `CONTAINER_NOT_FOUND` | 容器不存在 |
-| 404 | `CONTAINER_ICON_NOT_FOUND` | 货柜类型图标不存在 |
-| 409 | `CONTAINER_TYPE_NAME_EXISTS` | 货柜类型名称已存在 |
+| 404 | `CONTAINER_ICON_NOT_FOUND` | 容器类型图标不存在 |
+| 409 | `CONTAINER_TYPE_NAME_EXISTS` | 容器类型名称已存在 |
 | 409 | `CONTAINER_NAME_EXISTS` | 同级容器名称已存在 |
 | 409 | `CONTAINER_TYPE_IN_USE` | 类型下仍有容器，无法删除 |
 | 409 | `CONTAINER_IN_USE` | 容器内仍有物品，无法删除 |
@@ -102,7 +102,7 @@ APP Bearer 认证复用 `INVALID_CREDENTIALS`、`UNAUTHORIZED` 与 `RATE_LIMITED
 | 400 | `CONTAINER_ICON_TOO_LARGE` | 图标超过 512KB |
 | 400 | `CONTAINER_ICON_TYPE_UNSUPPORTED` | 图标类型不支持 |
 | 400 | `CONTAINER_ICON_INVALID` | 图标文件无效 |
-| 409 | `CONTAINER_ICON_IN_USE` | 图标正在被货柜类型使用 |
+| 409 | `CONTAINER_ICON_IN_USE` | 图标正在被容器类型使用 |
 
 ## 物品与物品类
 
@@ -120,7 +120,7 @@ APP Bearer 认证复用 `INVALID_CREDENTIALS`、`UNAUTHORIZED` 与 `RATE_LIMITED
 | 409 | `ITEM_HAS_CHILDREN` | 仍有附属子物品，无法废弃 |
 | 400 | `ITEM_CYCLE` | 附属关系成环 |
 | 400 | `ITEM_PARENT_INVALID` | 附属目标无效 |
-| 400 | `ITEM_CONTAINER_REQUIRED` | 必须选择收纳容器 |
+| 400 | `ITEM_CONTAINER_REQUIRED` | 必须选择容器 |
 | 400 | `ITEM_QUANTITY_INVALID` | 数量不在 1–100 |
 | 400 | `ITEM_STATUS_INVALID` | 状态无效 |
 | 400 | `ITEM_OUTBOUND_INVALID` | 出库状态不允许该操作 |

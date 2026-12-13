@@ -41,6 +41,27 @@ func TestDeleteWorkspace(t *testing.T) {
 	})
 	createItemTestItems(t, admin, srv.URL, target.ID, class.ID, containerID, 2, "删除测试")
 
+	// 概览统计
+	status, raw = do(t, admin, "GET", srv.URL+base+"/stats", nil, nil)
+	if status != http.StatusOK {
+		t.Fatalf("stats status=%d body=%s", status, raw)
+	}
+	stats := decode[struct {
+		ItemTotal      int64 `json:"item_total"`
+		ItemInUse      int64 `json:"item_in_use"`
+		ItemOutStock   int64 `json:"item_out_stock"`
+		ItemDeprecated int64 `json:"item_deprecated"`
+		ItemClasses    int64 `json:"item_classes"`
+		Containers     int64 `json:"containers"`
+		Labels         int64 `json:"labels"`
+		Members        int64 `json:"members"`
+	}](t, raw)
+	if stats.ItemTotal != 2 || stats.ItemInUse != 2 || stats.ItemOutStock != 0 ||
+		stats.ItemDeprecated != 0 || stats.ItemClasses != 1 || stats.Containers != 1 ||
+		stats.Labels != 1 || stats.Members != 1 {
+		t.Fatalf("统计结果异常: %+v", stats)
+	}
+
 	// 非所有者不能删除
 	status, raw = doing(t, admin, srv.URL, "POST", "/api/v1/admin/users", map[string]any{
 		"username": "deleter", "display_name": "测试成员", "password": "deleter12345",

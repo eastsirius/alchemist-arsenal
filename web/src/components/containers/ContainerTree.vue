@@ -75,7 +75,12 @@ const treeProps = { children: 'children', label: 'name' }
 }
 
 .node-type {
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 56px;
+  text-align: center;
 }
 
 .node-desc {

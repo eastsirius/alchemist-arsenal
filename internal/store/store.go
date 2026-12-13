@@ -256,6 +256,62 @@ func (s *Store) TransferWorkspace(ctx context.Context, wsID, oldOwnerID, newOwne
 	})
 }
 
+// WorkspaceStats 是概览页统计。
+type WorkspaceStats struct {
+	ItemTotal      int64 `json:"item_total"`
+	ItemInUse      int64 `json:"item_in_use"`
+	ItemOutStock   int64 `json:"item_out_stock"`
+	ItemDeprecated int64 `json:"item_deprecated"`
+	ItemClasses    int64 `json:"item_classes"`
+	Containers     int64 `json:"containers"`
+	Labels         int64 `json:"labels"`
+	Members        int64 `json:"members"`
+}
+
+// WorkspaceStats 统计军火库概览数据。
+func (s *Store) WorkspaceStats(ctx context.Context, workspaceID int64) (*WorkspaceStats, error) {
+	stats := &WorkspaceStats{}
+	count := func(model any, where string, args ...any) (int64, error) {
+		var n int64
+		query := s.db.WithContext(ctx).Model(model).Where("workspace_id = ?", workspaceID)
+		if where != "" {
+			query = query.Where(where, args...)
+		}
+		return n, query.Count(&n).Error
+	}
+	var err error
+	if stats.ItemTotal, err = count(&model.Item{}, ""); err != nil {
+		return nil, err
+	}
+	if stats.ItemInUse, err = count(&model.Item{}, "status = ? AND outbound_status = ?",
+		model.ItemStatusNormal, model.OutboundStatusInStock); err != nil {
+		return nil, err
+	}
+	if stats.ItemOutStock, err = count(&model.Item{}, "status = ? AND outbound_status = ?",
+		model.ItemStatusNormal, model.OutboundStatusOutStock); err != nil {
+		return nil, err
+	}
+	if stats.ItemDeprecated, err = count(&model.Item{}, "status = ?", model.ItemStatusDeprecated); err != nil {
+		return nil, err
+	}
+	if stats.ItemClasses, err = count(&model.ItemClass{}, ""); err != nil {
+		return nil, err
+	}
+	if stats.Containers, err = count(&model.Container{}, ""); err != nil {
+		return nil, err
+	}
+	if stats.Labels, err = count(&model.Label{}, ""); err != nil {
+		return nil, err
+	}
+	var memberCount int64
+	if err = s.db.WithContext(ctx).Model(&model.WorkspaceMember{}).
+		Where("workspace_id = ?", workspaceID).Count(&memberCount).Error; err != nil {
+		return nil, err
+	}
+	stats.Members = memberCount + 1
+	return stats, nil
+}
+
 // WorkspaceObjectKeys 返回军火库内所有对象存储 key。
 func (s *Store) WorkspaceObjectKeys(ctx context.Context, workspaceID int64) ([]string, error) {
 	keys := make([]string, 0)
