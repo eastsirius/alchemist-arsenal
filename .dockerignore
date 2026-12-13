@@ -6,6 +6,7 @@ web/node_modules
 web/dist
 internal/webui/dist
 bin
+!bin/arsenal-linux-amd64
 dist
 data
 .data
