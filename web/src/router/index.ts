@@ -53,7 +53,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/layouts/AppLayout.vue'),
     children: [
       { path: '', redirect: { name: 'workspaces' } },
-      { path: 'workspaces', name: 'workspaces', component: () => import('@/views/WorkspaceListView.vue') },
+      { path: 'workspaces', name: 'workspaces', component: () => import('@/views/WorkspaceEntryView.vue') },
       { path: 'workspaces/:id', name: 'workspace', component: () => import('@/views/WorkspaceHomeView.vue') },
       {
         path: 'workspaces/:id/settings',

@@ -5,7 +5,7 @@
     <el-result v-else-if="!workspace" icon="warning" :title="t('workspace.notFound')">
       <template #extra>
         <el-button type="primary" @click="router.push({ name: 'workspaces' })">
-          {{ t('nav.backToList') }}
+          {{ t('nav.backToWorkspace') }}
         </el-button>
       </template>
     </el-result>
@@ -53,6 +53,12 @@
           <el-button type="danger" plain @click="transferDialog = true">{{ t('workspace.transfer') }}</el-button>
         </div>
       </div>
+
+      <div class="section-card danger-zone">
+        <h3 class="section-title">{{ t('workspace.dangerZone') }}</h3>
+        <p class="section-hint">{{ t('workspace.deleteHint') }}</p>
+        <el-button type="danger" @click="deleteDialog = true">{{ t('workspace.deleteTitle') }}</el-button>
+      </div>
     </template>
 
     <el-dialog v-model="transferDialog" :title="t('workspace.transferConfirm')" width="420px">
@@ -65,14 +71,31 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="deleteDialog" :title="t('workspace.deleteConfirmTitle')" width="460px">
+      <p class="section-hint">{{ t('workspace.deleteConfirmHint', { name: workspace?.name || '' }) }}</p>
+      <el-input v-model="deleteName" :placeholder="t('workspace.deleteConfirmPlaceholder')" />
+      <template #footer>
+        <el-button @click="deleteDialog = false">{{ t('common.cancel') }}</el-button>
+        <el-button
+          type="danger"
+          :disabled="deleteName !== (workspace?.name || '')"
+          :loading="deleting"
+          @click="deleteWorkspace"
+        >
+          {{ t('workspace.deleteConfirm') }}
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useI18n } from 'vue-i18n'
+import { useAuthStore } from '@/stores/auth'
 import { useWorkspaceStore } from '@/stores/workspace'
 import type { Workspace } from '@/api/types'
 import { errorMessage } from '@/api/client'
@@ -80,6 +103,7 @@ import { errorMessage } from '@/api/client'
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
 const workspaces = useWorkspaceStore()
 
 const id = Number(route.params.id)
@@ -88,10 +112,17 @@ const saving = ref(false)
 const transferring = ref(false)
 const transferDialog = ref(false)
 const transferUsername = ref('')
+const deleting = ref(false)
+const deleteDialog = ref(false)
+const deleteName = ref('')
 const workspace = ref<Workspace | null>(null)
 const assignableRoles = ['admin', 'member', 'invisible']
 
 const form = reactive({ name: '', description: '', globalRole: 'invisible' })
+
+watch(deleteDialog, (visible) => {
+  if (visible) deleteName.value = ''
+})
 
 onMounted(async () => {
   loading.value = true
@@ -127,6 +158,32 @@ async function save() {
   }
 }
 
+async function deleteWorkspace() {
+  if (!workspace.value || deleteName.value !== workspace.value.name) return
+  deleting.value = true
+  try {
+    await workspaces.remove(id)
+    ElMessage.success(t('workspace.deleted'))
+    deleteDialog.value = false
+    let list = await workspaces.load().catch(() => [])
+    if (list.length === 0) {
+      await auth.fetchMe()
+      list = await workspaces.load().catch(() => [])
+    }
+    const target = list.find((item) => item.id === workspaces.lastWorkspaceId) ?? list[0]
+    if (target) {
+      workspaces.remember(target.id)
+      await router.replace({ name: 'workspace', params: { id: String(target.id) } })
+    } else {
+      await router.replace({ name: 'workspaces' })
+    }
+  } catch (err) {
+    ElMessage.error(errorMessage(err))
+  } finally {
+    deleting.value = false
+  }
+}
+
 async function doTransfer() {
   if (!transferUsername.value.trim()) {
     ElMessage.warning(t('errors.username_required'))
@@ -145,3 +202,13 @@ async function doTransfer() {
   }
 }
 </script>
+
+<style scoped>
+.danger-zone {
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
+}
+
+.danger-zone .section-title {
+  color: var(--danger);
+}
+</style>

@@ -50,6 +50,7 @@ func New(cfg config.Config, svc *service.Service, i18nSvc *bizI18n.Service, log 
 		authed.GET("/workspaces/:id", h.getWorkspace)
 		authed.PATCH("/workspaces/:id", h.updateWorkspace)
 		authed.POST("/workspaces/:id/transfer", h.transferWorkspace)
+		authed.DELETE("/workspaces/:id", h.deleteWorkspace)
 		authed.GET("/workspaces/:id/members", h.listMembers)
 		authed.POST("/workspaces/:id/members", h.addMember)
 		authed.PATCH("/workspaces/:id/members/:userId", h.updateMemberRole)

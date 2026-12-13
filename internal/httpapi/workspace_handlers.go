@@ -82,6 +82,19 @@ func (h *Handler) updateWorkspace(c *gin.Context) {
 	c.JSON(http.StatusOK, view)
 }
 
+func (h *Handler) deleteWorkspace(c *gin.Context) {
+	id, ok := parseID(c, "id")
+	if !ok {
+		h.abort(c, apperr.InvalidRequest)
+		return
+	}
+	if err := h.svc.DeleteWorkspace(c.Request.Context(), currentUser(c), id); err != nil {
+		h.respondError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
 func (h *Handler) transferWorkspace(c *gin.Context) {
 	id, ok := parseID(c, "id")
 	if !ok {

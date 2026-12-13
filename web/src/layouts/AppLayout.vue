@@ -2,7 +2,7 @@
   <!-- 桌面 -->
   <div v-if="!isMobile" class="shell">
     <aside class="shell-sidebar">
-      <router-link class="shell-brand" :to="{ name: 'workspaces' }">
+      <router-link class="shell-brand" :to="homeTarget">
         <span class="brand-mark">
           <svg viewBox="0 0 32 32" aria-hidden="true">
             <path d="M16 5l7 11-7 11-7-11z" fill="currentColor"></path>
@@ -15,23 +15,40 @@
         </span>
       </router-link>
 
-      <el-select
-        v-if="inWorkspace"
-        :model-value="currentWorkspaceId"
-        :placeholder="t('nav.switchWorkspace')"
-        filterable
-        style="width: 100%"
-        @change="onWorkspaceChange"
+      <el-popover
+        v-model:visible="wsMenuVisible"
+        trigger="click"
+        placement="bottom-start"
+        :width="236"
+        popper-class="workspace-popover"
       >
-        <el-option v-for="ws in workspaces.list" :key="ws.id" :label="ws.name" :value="ws.id" />
-      </el-select>
+        <template #reference>
+          <button class="workspace-trigger" type="button">
+            <span>{{ currentWorkspace?.name || t('nav.switchWorkspace') }}</span>
+            <el-icon><ArrowDown /></el-icon>
+          </button>
+        </template>
+        <div class="ws-menu">
+          <button
+            v-for="ws in workspaces.list"
+            :key="ws.id"
+            class="ws-option"
+            :class="{ active: ws.id === currentWorkspaceId }"
+            type="button"
+            @click="switchWorkspace(ws.id)"
+          >
+            <span>{{ ws.name }}</span>
+            <el-icon v-if="ws.id === currentWorkspaceId"><Check /></el-icon>
+          </button>
+          <div v-if="workspaces.list.length === 0" class="ws-empty">{{ t('workspace.empty') }}</div>
+          <button class="ws-option ws-create" type="button" @click="openCreate">
+            <el-icon><Plus /></el-icon>
+            <span>{{ t('workspace.create') }}</span>
+          </button>
+        </div>
+      </el-popover>
 
       <nav class="shell-nav">
-        <router-link :to="{ name: 'workspaces' }" :class="{ active: route.name === 'workspaces' }">
-          <el-icon><House /></el-icon>
-          {{ t('nav.workspaces') }}
-        </router-link>
-
         <template v-if="inWorkspace">
           <router-link
             :to="{ name: 'workspace', params: { id } }"
@@ -110,7 +127,6 @@
             </button>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item command="workspaces">{{ t('nav.workspaces') }}</el-dropdown-item>
                 <el-dropdown-item command="system">{{ t('nav.system') }}</el-dropdown-item>
                 <el-dropdown-item command="servers" v-if="isApp">{{ t('nav.servers') }}</el-dropdown-item>
                 <el-dropdown-item command="theme-system" divided>{{ t('nav.themeSystem') }}</el-dropdown-item>
@@ -208,21 +224,27 @@
           <el-icon><ArrowDown style="transform: rotate(-90deg)" /></el-icon>
         </button>
 
-        <el-select
-          v-if="inWorkspace"
-          :model-value="currentWorkspaceId"
-          :placeholder="t('nav.switchWorkspace')"
-          filterable
-          style="width: 100%"
-          @change="onWorkspaceChange"
-        >
-          <el-option v-for="ws in workspaces.list" :key="ws.id" :label="ws.name" :value="ws.id" />
-        </el-select>
+        <div class="drawer-workspaces">
+          <div class="drawer-section-title">{{ t('nav.switchWorkspace') }}</div>
+          <button
+            v-for="ws in workspaces.list"
+            :key="ws.id"
+            class="ws-option"
+            :class="{ active: ws.id === currentWorkspaceId }"
+            type="button"
+            @click="switchWorkspace(ws.id)"
+          >
+            <span>{{ ws.name }}</span>
+            <el-icon v-if="ws.id === currentWorkspaceId"><Check /></el-icon>
+          </button>
+          <div v-if="workspaces.list.length === 0" class="ws-empty">{{ t('workspace.empty') }}</div>
+          <button class="ws-option ws-create" type="button" @click="openCreate">
+            <el-icon><Plus /></el-icon>
+            <span>{{ t('workspace.create') }}</span>
+          </button>
+        </div>
 
         <nav class="drawer-nav">
-          <router-link :to="{ name: 'workspaces' }" :class="{ active: route.name === 'workspaces' }">
-            <el-icon><House /></el-icon>{{ t('nav.workspaces') }}
-          </router-link>
           <template v-if="inWorkspace">
             <router-link :to="{ name: 'workspace', params: { id } }" :class="{ active: route.name === 'workspace' }">
               <el-icon><Grid /></el-icon>{{ t('nav.overview') }}
@@ -289,6 +311,8 @@
       </div>
     </el-drawer>
   </div>
+
+  <WorkspaceCreateDialog v-model="createOpen" @created="onWorkspaceCreated" />
 </template>
 
 <script setup lang="ts">
@@ -298,13 +322,14 @@ import { ElMessage } from 'element-plus'
 import {
   ArrowDown,
   ArrowLeft,
+  Check,
   Close,
   Box,
   FolderOpened,
   Grid,
-  House,
   Menu,
   Moon,
+  Plus,
   PriceTag,
   Setting,
   Sunny,
@@ -316,6 +341,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useServerStore } from '@/stores/server'
 import { useThemeStore, type ThemeMode } from '@/stores/theme'
 import { useWorkspaceStore } from '@/stores/workspace'
+import WorkspaceCreateDialog from '@/components/workspace/WorkspaceCreateDialog.vue'
 import { useLayout } from '@/platform/layout'
 import { isAppBuild } from '@/platform/target'
 
@@ -330,6 +356,8 @@ const workspaces = useWorkspaceStore()
 const { isMobile } = useLayout()
 
 const drawerOpen = ref(false)
+const wsMenuVisible = ref(false)
+const createOpen = ref(false)
 const isApp = isAppBuild
 
 const id = computed(() => String(route.params.id ?? ''))
@@ -340,6 +368,12 @@ const currentWorkspaceId = computed(() => {
 const inWorkspace = computed(() => Boolean(currentWorkspaceId.value))
 const currentWorkspace = computed(
   () => workspaces.list.find((item) => item.id === currentWorkspaceId.value) ?? null,
+)
+
+const homeTarget = computed(() =>
+  inWorkspace.value
+    ? { name: 'workspace', params: { id: id.value } }
+    : { name: 'workspaces' },
 )
 
 const initial = computed(() => {
@@ -409,13 +443,22 @@ watch(
   },
 )
 
-function onWorkspaceChange(value: number | undefined) {
-  if (!value) {
-    router.push({ name: 'workspaces' })
-    return
-  }
-  workspaces.remember(value)
-  router.push({ name: 'workspace', params: { id: String(value) } })
+function switchWorkspace(workspaceId: number) {
+  wsMenuVisible.value = false
+  drawerOpen.value = false
+  workspaces.remember(workspaceId)
+  router.push({ name: 'workspace', params: { id: String(workspaceId) } })
+}
+
+function openCreate() {
+  wsMenuVisible.value = false
+  drawerOpen.value = false
+  createOpen.value = true
+}
+
+function onWorkspaceCreated(workspace: { id: number }) {
+  workspaces.remember(workspace.id)
+  router.push({ name: 'workspace', params: { id: String(workspace.id) } })
 }
 
 function goBack() {
@@ -444,10 +487,6 @@ async function logout() {
 }
 
 async function onCommand(command: string) {
-  if (command === 'workspaces') {
-    router.push({ name: 'workspaces' })
-    return
-  }
   if (command === 'system') {
     router.push({ name: 'system' })
     return
@@ -503,6 +542,50 @@ async function onCommand(command: string) {
   flex: none;
   border-radius: 50%;
   background: var(--success);
+}
+
+.workspace-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--canvas);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.workspace-trigger span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.workspace-trigger .el-icon {
+  flex: none;
+  color: var(--text-3);
+}
+
+.drawer-workspaces {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.drawer-section-title {
+  margin-bottom: 4px;
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
 .drawer-head {

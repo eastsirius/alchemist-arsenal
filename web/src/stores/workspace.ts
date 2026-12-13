@@ -46,6 +46,18 @@ export const useWorkspaceStore = defineStore('workspace', {
       }
       return data
     },
+    async remove(id: number) {
+      await api.delete(`/workspaces/${id}`)
+      this.list = this.list.filter((item) => item.id !== id)
+      if (this.lastWorkspaceId === id) {
+        localStorage.removeItem(LAST_WORKSPACE_KEY)
+      }
+    },
+    targetId(): number | null {
+      const remembered = this.lastWorkspaceId
+      const target = this.list.find((item) => item.id === remembered) ?? this.list[0]
+      return target?.id ?? null
+    },
     async transfer(id: number, username: string) {
       const { data } = await api.post<Workspace>(`/workspaces/${id}/transfer`, { username })
       const index = this.list.findIndex((item) => item.id === id)

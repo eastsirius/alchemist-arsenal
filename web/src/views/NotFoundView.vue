@@ -4,7 +4,7 @@
       <h1 class="auth-title">404</h1>
       <p class="auth-subtitle">{{ t('error.notFound') }}</p>
       <el-button type="primary" style="width: 100%" @click="router.replace({ name: 'workspaces' })">
-        {{ t('nav.backToList') }}
+        {{ t('nav.backToWorkspace') }}
       </el-button>
     </div>
   </div>

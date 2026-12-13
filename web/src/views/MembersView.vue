@@ -4,7 +4,7 @@
 
     <el-result v-else-if="!workspace" icon="warning" :title="t('workspace.notFound')">
       <template #extra>
-        <el-button type="primary" @click="router.push({ name: 'workspaces' })">{{ t('nav.backToList') }}</el-button>
+        <el-button type="primary" @click="router.push({ name: 'workspaces' })">{{ t('nav.backToWorkspace') }}</el-button>
       </template>
     </el-result>
 

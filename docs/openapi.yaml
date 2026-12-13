@@ -322,6 +322,16 @@ paths:
                 $ref: '#/components/schemas/Workspace'
         '403':
           $ref: '#/components/responses/Error'
+    delete:
+      tags: [workspace]
+      summary: 删除军火库及其全部数据（所有者及以上）
+      responses:
+        '204':
+          description: 已删除
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
 
   /workspaces/{id}/transfer:
     parameters:

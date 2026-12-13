@@ -246,6 +246,39 @@ func (s *Service) UpdateWorkspace(ctx context.Context, user *model.User, id int6
 	return &view, nil
 }
 
+// DeleteWorkspace 删除军火库及其全部业务数据（仅所有者）。
+func (s *Service) DeleteWorkspace(ctx context.Context, user *model.User, id int64) error {
+	ws, err := s.store.WorkspaceByID(ctx, id)
+	if errors.Is(err, store.ErrNotFound) {
+		return apperr.NotFound
+	}
+	if err != nil {
+		return err
+	}
+	role, err := s.effectiveRole(ctx, user, ws)
+	if err != nil {
+		return err
+	}
+	if !permission.CanView(role) {
+		return apperr.NotFound
+	}
+	if !permission.CanManageWorkspace(role) {
+		return apperr.OwnerRequired
+	}
+
+	keys, err := s.store.WorkspaceObjectKeys(ctx, id)
+	if err != nil {
+		return err
+	}
+	if err := s.store.DeleteWorkspaceData(ctx, id); err != nil {
+		return err
+	}
+	for _, key := range keys {
+		_ = s.storage.Delete(ctx, key)
+	}
+	return nil
+}
+
 // TransferWorkspace 转让军火库所有权。
 func (s *Service) TransferWorkspace(ctx context.Context, user *model.User, wsID int64, username string) (*WorkspaceView, error) {
 	ws, err := s.store.WorkspaceByID(ctx, wsID)

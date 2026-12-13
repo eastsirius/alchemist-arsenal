@@ -256,6 +256,62 @@ func (s *Store) TransferWorkspace(ctx context.Context, wsID, oldOwnerID, newOwne
 	})
 }
 
+// WorkspaceObjectKeys 返回军火库内所有对象存储 key。
+func (s *Store) WorkspaceObjectKeys(ctx context.Context, workspaceID int64) ([]string, error) {
+	keys := make([]string, 0)
+	queries := []struct {
+		model any
+	}{
+		{&model.LabelIcon{}},
+		{&model.ContainerIcon{}},
+		{&model.ItemClass{}},
+		{&model.ItemClassAttachment{}},
+	}
+	for _, query := range queries {
+		var values []string
+		column := "object_key"
+		if _, ok := query.model.(*model.ItemClass); ok {
+			column = "preview_key"
+		}
+		if err := s.db.WithContext(ctx).Model(query.model).
+			Where("workspace_id = ? AND "+column+" <> ''", workspaceID).
+			Pluck(column, &values).Error; err != nil {
+			return nil, err
+		}
+		keys = append(keys, values...)
+	}
+	return keys, nil
+}
+
+// DeleteWorkspaceData 事务内删除军火库及其全部业务数据。
+func (s *Store) DeleteWorkspaceData(ctx context.Context, workspaceID int64) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		deletes := []struct {
+			model any
+		}{
+			{&model.ItemLog{}},
+			{&model.Item{}},
+			{&model.ItemClassAttachment{}},
+			{&model.ItemClassTag{}},
+			{&model.ItemClass{}},
+			{&model.ContainerIcon{}},
+			{&model.Container{}},
+			{&model.ContainerType{}},
+			{&model.LabelIcon{}},
+			{&model.Label{}},
+			{&model.LabelType{}},
+			{&model.WorkspaceInvite{}},
+			{&model.WorkspaceMember{}},
+		}
+		for _, item := range deletes {
+			if err := tx.Where("workspace_id = ?", workspaceID).Delete(item.model).Error; err != nil {
+				return err
+			}
+		}
+		return tx.Where("id = ?", workspaceID).Delete(&model.Workspace{}).Error
+	})
+}
+
 // ---------- 成员 ----------
 
 // MemberView 是成员列表项。
@@ -342,9 +398,9 @@ func (s *Store) UpsertInvite(ctx context.Context, inv *model.WorkspaceInvite) er
 	return s.db.WithContext(ctx).Clauses(clause.OnConflict{
 		Columns: []clause.Column{{Name: "workspace_id"}, {Name: "username"}},
 		DoUpdates: clause.Assignments(map[string]any{
-			"role":              inv.Role,
-			"invited_by_user":   inv.InvitedByUser,
-			"created_at":        now,
+			"role":            inv.Role,
+			"invited_by_user": inv.InvitedByUser,
+			"created_at":      now,
 		}),
 	}).Create(inv).Error
 }
