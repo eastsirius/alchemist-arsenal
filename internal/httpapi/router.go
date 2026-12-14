@@ -125,7 +125,6 @@ func New(cfg config.Config, svc *service.Service, i18nSvc *bizI18n.Service, log 
 		authed.GET("/workspaces/:id/items/:itemId/logs", h.itemLogs)
 
 		r.GET(prefix+"/healthz", h.health)
-		r.GET(prefix+"/downloads/alchemist-arsenal.apk", h.downloadApp)
 	}
 
 	r.NoRoute(h.serveStatic)

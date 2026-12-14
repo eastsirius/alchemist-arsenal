@@ -96,10 +96,10 @@ services:
       I18N_DEFAULT: zh-CN
       SERVER_NAME: ${SERVER_NAME:-炼金术士的军火库}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://localhost,http://localhost,capacitor://localhost}
+      APP_RELEASE_URL: "${APP_RELEASE_URL:-https://github.com/eastsirius/alchemist-arsenal/releases/latest}"
       TZ: ${TZ:-Asia/Shanghai}
     volumes:
       - arsenal-data:/data
-      - "${ARSENAL_DOWNLOADS_DIR:-./downloads}:/data/downloads:ro"
     networks:
       - arsenal
 

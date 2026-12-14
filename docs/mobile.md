@@ -144,7 +144,7 @@ FN Connect 说明：
 - Bearer 请求跳过 CSRF，但受服务端权限校验约束。
 - 飞牛模式不注册 APP 令牌接口。
 - CORS 仅回显 `CORS_ALLOWED_ORIGINS` 中的来源。
-- Web 端「下载 APP」由服务端内建 APK 提供（`/downloads/alchemist-arsenal.apk`），Android APP 内不显示该入口。部署时把 `alchemist-arsenal.apk` 放入 `ARSENAL_DOWNLOADS_DIR` 映射目录即可。
+- Web 端「下载 APP」指向 GitHub 最新 Release 页面（可通过 `APP_RELEASE_URL` 覆盖），不再由服务端保存或提供 APK；Android APP 内不显示该入口。
 - 允许 HTTP 明文访问以支持局域网 NAS；公网访问建议使用 HTTPS 与有效证书。
 - 标准部署使用 HTTPS 时需要有效证书；自签名证书放行仅用于飞牛部署的内嵌 WebView。
 

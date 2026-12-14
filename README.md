@@ -165,7 +165,7 @@ APP 内可添加多个服务器：
 | `LOG_LEVEL` / `LOG_FORMAT` | `info` / `json` | 日志配置 |
 | `I18N_DEFAULT` | `zh-CN` | 默认语言 |
 | `SERVER_NAME` | `炼金术士的军火库` | 服务器显示名称，APP 添加服务器时展示 |
-| `APP_APK_PATH` | `/data/downloads/alchemist-arsenal.apk` | 内建 APK 路径；Web 端「下载 APP」由该文件提供 |
+| `APP_RELEASE_URL` | `https://github.com/eastsirius/alchemist-arsenal/releases/latest` | Web 端「下载 APP」入口地址 |
 | `CORS_ALLOWED_ORIGINS` | `https://localhost,http://localhost,capacitor://localhost` | APP 访问标准部署时允许的来源，逗号分隔；本地开发可追加 `http://localhost:5173` |
 | `ARSENAL_CONFIG` | 空 | 可选 YAML 配置文件路径 |
 | `DEV_FNOS_HTTP_ADDR` | 空 | 仅开发用：飞牛模式下额外监听 TCP，便于本地调试 |

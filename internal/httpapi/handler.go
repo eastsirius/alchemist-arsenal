@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"net/http"
-	"os"
 
 	"github.com/gin-gonic/gin"
 
@@ -21,16 +20,10 @@ func (h *Handler) publicInfo(c *gin.Context) {
 	if h.cfg.AppMode == config.ModeFnOS {
 		authSource = model.AuthSourceFnOS
 	}
-	downloadURL := ""
-	if h.cfg.AppAPKPath != "" {
-		if _, err := os.Stat(h.cfg.AppAPKPath); err == nil {
-			downloadURL = "downloads/alchemist-arsenal.apk"
-		}
-	}
 	c.JSON(http.StatusOK, gin.H{
 		"app":              "alchemist-arsenal",
 		"server_name":      h.cfg.ServerName,
-		"app_download_url": downloadURL,
+		"app_download_url": h.cfg.AppReleaseURL,
 		"version":          h.cfg.Version,
 		"mode":             h.cfg.AppMode,
 		"auth_source":      authSource,
@@ -155,20 +148,6 @@ func (h *Handler) setSuperAdminMode(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"enabled": h.svc.SuperAdminEnabled()})
-}
-
-func (h *Handler) downloadApp(c *gin.Context) {
-	if h.cfg.AppAPKPath == "" {
-		h.abort(c, apperr.NotFound)
-		return
-	}
-	if _, err := os.Stat(h.cfg.AppAPKPath); err != nil {
-		h.abort(c, apperr.NotFound)
-		return
-	}
-	c.Header("Content-Disposition", `attachment; filename="alchemist-arsenal.apk"`)
-	c.Header("Content-Type", "application/vnd.android.package-archive")
-	c.File(h.cfg.AppAPKPath)
 }
 
 func (h *Handler) health(c *gin.Context) {

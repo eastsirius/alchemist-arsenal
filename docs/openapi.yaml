@@ -1704,7 +1704,7 @@ components:
           type: string
         app_download_url:
           type: string
-          description: 相对下载路径；为空表示服务器未内置 APK
+          description: APP 下载地址，默认指向 GitHub 最新 Release 页面
         version:
           type: string
         mode:

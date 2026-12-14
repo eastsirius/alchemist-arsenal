@@ -10,9 +10,6 @@ ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 DATA_DIR="${DEV_DATA_DIR:-/data/fnos/run/dev}"
 VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION")"
 mkdir -p "$DATA_DIR"
-if [ -z "${APP_APK_PATH:-}" ]; then
-    APP_APK_PATH="$(ls -t "$ROOT"/dist/alchemist-arsenal-*.apk 2>/dev/null | head -1 || true)"
-fi
 
 cd "$ROOT/web"
 if [ ! -d node_modules ]; then
@@ -24,7 +21,6 @@ WEB_PID=$!
 cd "$ROOT"
 APP_MODE=standalone \
 DATA_DIR="$DATA_DIR" \
-APP_APK_PATH="$APP_APK_PATH" \
 HTTP_ADDR=127.0.0.1:8080 \
 LOG_LEVEL=debug \
 LOG_FORMAT=text \
