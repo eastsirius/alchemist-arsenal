@@ -22,6 +22,79 @@
       </el-descriptions>
     </div>
 
+    <div v-if="isAppBuild" class="section-card">
+      <div class="toolbar" style="margin-bottom: 12px">
+        <h3 class="section-title" style="margin: 0">{{ t('system.updateTitle') }}</h3>
+        <div class="toolbar-spacer" />
+        <el-button text :loading="updateChecking" @click="loadUpdateInfo">
+          {{ t('system.checkUpdate') }}
+        </el-button>
+      </div>
+
+      <el-descriptions :column="isMobile ? 1 : 2" border>
+        <el-descriptions-item :label="t('system.currentVersion')">
+          {{ currentAppVersion || '—' }}
+        </el-descriptions-item>
+        <el-descriptions-item :label="t('system.latestVersion')">
+          {{ latestRelease?.version || '—' }}
+        </el-descriptions-item>
+        <el-descriptions-item v-if="latestRelease?.publishedAt" :label="t('system.publishedAt')">
+          {{ formatDate(latestRelease.publishedAt) }}
+        </el-descriptions-item>
+        <el-descriptions-item :label="t('system.updateStatus')">
+          <el-tag v-if="updateAvailable" type="danger" effect="light">
+            {{ t('system.newVersionAvailable') }}
+          </el-tag>
+          <el-tag v-else-if="latestRelease" type="success" effect="light">
+            {{ t('system.upToDate') }}
+          </el-tag>
+          <span v-else>—</span>
+        </el-descriptions-item>
+      </el-descriptions>
+
+      <el-alert
+        v-if="updateError"
+        :title="updateError"
+        type="error"
+        :closable="false"
+        show-icon
+        style="margin-top: 16px"
+      />
+
+      <template v-if="latestRelease">
+        <h4 style="margin: 20px 0 8px">{{ t('system.releaseNotes') }}</h4>
+        <MarkdownView :content="latestRelease.changelog || t('system.noReleaseNotes')" />
+        <div style="margin-top: 16px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center">
+          <el-button
+            v-if="updateAvailable && latestRelease.apk"
+            type="primary"
+            :loading="downloading"
+            @click="upgrade"
+          >
+            {{ t('system.upgradeNow') }}
+          </el-button>
+          <el-button v-else-if="!latestRelease.apk" @click="openReleasePage">
+            {{ t('system.openReleasePage') }}
+          </el-button>
+          <span v-else style="color: var(--arsenal-muted)">{{ t('system.upToDate') }}</span>
+        </div>
+        <el-progress
+          v-if="downloading"
+          :percentage="downloadPercent"
+          :status="downloadPercent >= 100 ? 'success' : undefined"
+          style="margin-top: 12px"
+        />
+      </template>
+      <el-empty
+        v-else-if="!updateChecking && !updateError"
+        :description="t('system.noRelease')"
+        :image-size="80"
+      />
+      <div v-if="!latestRelease && !updateChecking" style="margin-top: 12px">
+        <el-button @click="openReleasePage">{{ t('system.openReleasePage') }}</el-button>
+      </div>
+    </div>
+
     <div v-if="auth.canToggleSuperAdmin" class="section-card">
       <h3 class="section-title">{{ t('system.superAdminMode') }}</h3>
       <p class="section-hint">{{ t('system.superAdminHint') }}</p>
@@ -101,13 +174,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useI18n } from 'vue-i18n'
+import native from '@native'
 import api, { errorMessage } from '@/api/client'
 import type { User } from '@/api/types'
+import MarkdownView from '@/components/markdown/MarkdownView.vue'
 import { useAppStore } from '@/stores/app'
 import { useLayout } from '@/platform/layout'
+import { isAppBuild } from '@/platform/target'
+import { checkForUpdate, type UpdateCheckResult } from '@/platform/update'
 import { useAuthStore } from '@/stores/auth'
 
 const { t } = useI18n()
@@ -127,6 +204,17 @@ const createForm = reactive({ username: '', displayName: '', password: '' })
 
 const canManageUsers = computed(() => app.mode === 'standalone' && auth.isPlatformAdmin)
 
+const currentAppVersion = ref('')
+const updateChecking = ref(false)
+const updateError = ref('')
+const updateResult = ref<UpdateCheckResult | null>(null)
+const downloading = ref(false)
+const downloadPercent = ref(0)
+let disposeProgress: (() => void) | null = null
+
+const latestRelease = computed(() => updateResult.value?.latest ?? null)
+const updateAvailable = computed(() => updateResult.value?.updateAvailable ?? false)
+
 onMounted(async () => {
   if (!app.loaded) {
     try {
@@ -139,7 +227,90 @@ onMounted(async () => {
   if (canManageUsers.value) {
     await loadUsers()
   }
+  if (isAppBuild) {
+    try {
+      const info = await native.appVersion()
+      currentAppVersion.value = info.version
+    } catch {
+      currentAppVersion.value = app.version
+    }
+    disposeProgress = await native.onApkDownloadProgress((percent) => {
+      downloadPercent.value = percent
+    })
+    await loadUpdateInfo()
+  }
 })
+
+onUnmounted(() => {
+  disposeProgress?.()
+  disposeProgress = null
+})
+
+async function loadUpdateInfo() {
+  if (!isAppBuild) return
+  updateChecking.value = true
+  updateError.value = ''
+  try {
+    if (!currentAppVersion.value) {
+      const info = await native.appVersion()
+      currentAppVersion.value = info.version
+    }
+    updateResult.value = await checkForUpdate(currentAppVersion.value || '0.0.0')
+  } catch (err) {
+    updateResult.value = null
+    updateError.value = `${t('system.updateCheckFailed')}：${errorMessage(err)}`
+  } finally {
+    updateChecking.value = false
+  }
+}
+
+async function upgrade() {
+  const release = latestRelease.value
+  if (!release?.apk) {
+    ElMessage.warning(t('system.noApk'))
+    return
+  }
+  try {
+    const allowed = await native.canInstallPackages()
+    if (!allowed) {
+      await ElMessageBox.confirm(t('system.installPermissionHint'), t('system.installPermissionTitle'), {
+        confirmButtonText: t('system.goSettings'),
+        cancelButtonText: t('common.cancel'),
+        type: 'warning',
+      })
+      await native.openInstallSettings()
+      return
+    }
+  } catch {
+    return
+  }
+
+  downloading.value = true
+  downloadPercent.value = 0
+  try {
+    await native.downloadAndInstallApk({
+      url: release.apk.url,
+      fileName: release.apk.name || `alchemist-arsenal-${release.version}.apk`,
+    })
+    ElMessage.success(t('system.installStarted'))
+  } catch (err) {
+    ElMessage.error(errorMessage(err))
+  } finally {
+    downloading.value = false
+  }
+}
+
+function openReleasePage() {
+  const url =
+    latestRelease.value?.pageUrl ||
+    'https://github.com/eastsirius/alchemist-arsenal/releases/latest'
+  window.open(url, '_blank', 'noopener,noreferrer')
+}
+
+function formatDate(value: string) {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString('zh-CN')
+}
 
 async function loadUsers() {
   try {

@@ -4,7 +4,14 @@ import { App } from '@capacitor/app'
 import { Preferences } from '@capacitor/preferences'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import { SecureStoragePlugin } from 'capacitor-secure-storage-plugin'
-import type { FnOSBrowserOptions, NativeBridge, NativeProbeResult } from './types'
+import type {
+  ApkInstallOptions,
+  ApkInstallResult,
+  AppVersionInfo,
+  FnOSBrowserOptions,
+  NativeBridge,
+  NativeProbeResult,
+} from './types'
 
 interface FnOSBrowserPlugin {
   open(options: FnOSBrowserOptions): Promise<void>
@@ -28,6 +35,18 @@ interface SystemBarsPlugin {
 }
 
 const SystemBars = registerPlugin<SystemBarsPlugin>('SystemBars')
+
+interface AppUpdaterPlugin {
+  canInstallPackages(): Promise<{ allowed: boolean }>
+  openInstallSettings(): Promise<void>
+  downloadAndInstall(options: { url: string; fileName?: string }): Promise<{ path: string; size: number }>
+  addListener(
+    eventName: 'downloadProgress',
+    listener: (data: { percent: number }) => void,
+  ): Promise<PluginListenerHandle>
+}
+
+const AppUpdater = registerPlugin<AppUpdaterPlugin>('AppUpdater')
 
 function bodyText(data: unknown): string {
   if (typeof data === 'string') return data
@@ -127,6 +146,35 @@ export const native: NativeBridge = {
   },
   async exitApp() {
     await App.exitApp()
+  },
+
+  async appVersion(): Promise<AppVersionInfo> {
+    const info = await App.getInfo()
+    return { version: info.version, build: info.build }
+  },
+  async canInstallPackages() {
+    try {
+      const result = await AppUpdater.canInstallPackages()
+      return Boolean(result.allowed)
+    } catch {
+      return false
+    }
+  },
+  async openInstallSettings() {
+    await AppUpdater.openInstallSettings()
+  },
+  async downloadAndInstallApk(options: ApkInstallOptions): Promise<ApkInstallResult> {
+    const result = await AppUpdater.downloadAndInstall({
+      url: options.url,
+      fileName: options.fileName,
+    })
+    return { path: result.path, size: result.size }
+  },
+  async onApkDownloadProgress(callback) {
+    const handle = await AppUpdater.addListener('downloadProgress', (data) => callback(data.percent))
+    return () => {
+      void handle.remove()
+    }
   },
 
   async probe(url, timeoutMs): Promise<NativeProbeResult> {

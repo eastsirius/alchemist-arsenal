@@ -34,6 +34,18 @@ sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-37.0" 
 ./scripts/build-android.sh
 ```
 
+WSL 构建示例（工具链位于 `/data/fnos/toolchains`）：
+
+```bash
+export JAVA_HOME=/data/fnos/toolchains/jdk21
+export ANDROID_HOME=/data/fnos/toolchains/android-sdk
+export ANDROID_SDK_ROOT="$ANDROID_HOME"
+export GRADLE_USER_HOME=/data/fnos/cache/gradle
+./scripts/build-android.sh
+```
+
+安装 Android SDK 组件时可通过 `SDK_TEST_BASE_URL=https://mirrors.cloud.tencent.com/AndroidSDK/` 使用国内镜像；Gradle 依赖可在 `GRADLE_USER_HOME/init.gradle` 中配置国内 Maven 镜像。
+
 脚本依次执行：
 
 1. `npm ci`
@@ -105,6 +117,26 @@ FN Connect 说明：
 - SSL 默认严格；仅当服务器开启「允许自签名证书」且使用局域网地址时放行
 - 清除指定服务器的 Cookie
 
+### 2.6 版本更新
+
+系统设置页（APP 构建）提供“版本更新”卡片：
+
+1. 打开系统设置时自动检查，也可手动点击“检查更新”。
+2. 从 GitHub Releases 获取最新版本：
+   `https://api.github.com/repos/eastsirius/alchemist-arsenal/releases/latest`
+3. 展示当前版本、最新版本、发布时间与 Markdown 更新记录。
+4. 最新版本高于当前版本且存在 APK 资产时显示“立即升级”：
+   - 检查“安装未知应用”权限，未授权时引导到系统设置。
+   - 应用内下载 APK，显示下载进度。
+   - 下载完成后通过 FileProvider 调起系统安装器。
+5. 无 APK 资产或检查失败时，提供“打开发布页”入口，可在系统浏览器中手动下载。
+
+版本号规则：
+
+- 发布标签与 APP `versionName` 使用完整版本，如 `0.2.0-1`。
+- `versionCode = major*1000000 + minor*10000 + patch*100 + 修订号`，例如 `0.2.0-1 → 20001`，确保同基线版本的升级可被 Android 接受。
+- 更新检查按 `x.y.z[-r]` 比较；`0.2.0-1` 高于 `0.2.0` 与 `0.2.0-0`。
+
 ## 三、安全说明
 
 - APP 令牌只存安全存储，不写入日志与 URL。
@@ -126,4 +158,7 @@ FN Connect 说明：
 - [ ] 切换服务器后业务数据与登录态互不串扰
 - [ ] 删除服务器后令牌与 Cookie 清理
 - [ ] 令牌失效后回到对应服务器登录页
+- [ ] 系统设置可检查最新版本并展示更新记录
+- [ ] 存在新版本时可下载 APK 并调起系统安装器
+- [ ] 未授权“安装未知应用”时能跳转系统设置
 - [ ] 浅色/深色、手机安全区与底部标签栏显示正常

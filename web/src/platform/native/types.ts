@@ -12,6 +12,21 @@ export interface FnOSBrowserOptions {
   dark?: boolean
 }
 
+export interface AppVersionInfo {
+  version: string
+  build: string
+}
+
+export interface ApkInstallOptions {
+  url: string
+  fileName?: string
+}
+
+export interface ApkInstallResult {
+  path: string
+  size: number
+}
+
 export interface NativeBridge {
   readonly isApp: boolean
 
@@ -34,6 +49,12 @@ export interface NativeBridge {
   onResume(callback: () => void): Promise<() => void>
   setStatusBar(dark: boolean): Promise<void>
   exitApp(): Promise<void>
+
+  appVersion(): Promise<AppVersionInfo>
+  canInstallPackages(): Promise<boolean>
+  openInstallSettings(): Promise<void>
+  downloadAndInstallApk(options: ApkInstallOptions): Promise<ApkInstallResult>
+  onApkDownloadProgress(callback: (percent: number) => void): Promise<() => void>
 
   probe(url: string, timeoutMs: number): Promise<NativeProbeResult>
 }

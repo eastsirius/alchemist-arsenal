@@ -71,6 +71,21 @@ export const native: NativeBridge = {
   async setStatusBar() {},
   async exitApp() {},
 
+  async appVersion() {
+    return { version: '0.0.0', build: '0' }
+  },
+  async canInstallPackages() {
+    return false
+  },
+  async openInstallSettings() {},
+  async downloadAndInstallApk({ url }) {
+    window.open(url, '_blank', 'noopener,noreferrer')
+    return { path: '', size: 0 }
+  },
+  async onApkDownloadProgress() {
+    return () => {}
+  },
+
   async probe(url, timeoutMs): Promise<NativeProbeResult> {
     const controller = new AbortController()
     const timer = window.setTimeout(() => controller.abort(), timeoutMs)
