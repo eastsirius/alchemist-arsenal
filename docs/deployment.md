@@ -37,7 +37,7 @@ cd /mnt/d/workspace/workspace-fnos/alchemist-arsenal
 ./scripts/check-version.sh
 ```
 
-校验 `VERSION`、`web/package.json` 与 `deploy/fnos/manifest` 一致。`fnpack` 只接受 `x.y.z[-整数]` 格式，当前版本 `0.2.0-0` 直接兼容。
+校验 `VERSION`、`web/package.json` 与 `deploy/fnos/manifest` 一致。`fnpack` 只接受 `x.y.z[-整数]` 格式，当前版本 `0.2.0-1` 直接兼容。
 
 ## 二、标准 B/S 部署
 
@@ -53,18 +53,18 @@ APK 不打包进镜像。部署时准备宿主机目录：
 
 ```bash
 mkdir -p downloads
-cp dist/alchemist-arsenal-0.2.0-0-debug.apk downloads/alchemist-arsenal.apk
+cp dist/alchemist-arsenal-0.2.0-1-debug.apk downloads/alchemist-arsenal.apk
 ```
 
 Compose 会通过 `ARSENAL_DOWNLOADS_DIR`（默认 `./downloads`）只读挂载到容器的 `/data/downloads`。文件不存在时「下载 APP」入口自动隐藏。
 
-镜像名默认 `ghcr.io/eastsirius/alchemist-arsenal:0.2.0-0`，可用 `ARSENAL_IMAGE` 覆盖。
+镜像名默认 `ghcr.io/eastsirius/alchemist-arsenal:0.2.0-1`，可用 `ARSENAL_IMAGE` 覆盖。
 
 发布到镜像仓库：
 
 ```bash
 docker login ghcr.io
-docker push ghcr.io/eastsirius/alchemist-arsenal:0.2.0-0
+docker push ghcr.io/eastsirius/alchemist-arsenal:0.2.0-1
 ```
 
 ### 2. 启动
@@ -146,8 +146,8 @@ docker compose -f deploy/bs/docker-compose.rustfs.yaml down -v
 
 产物：
 
-- `bin/alchemist-arsenal-0.2.0-0.tar`
-- `dist/alchemist-arsenal-0.2.0-0.fpk`
+- `bin/alchemist-arsenal-0.2.0-1.tar`
+- `dist/alchemist-arsenal-0.2.0-1.fpk`
 
 ### 2. 在飞牛设备上安装
 
@@ -155,13 +155,13 @@ docker compose -f deploy/bs/docker-compose.rustfs.yaml down -v
 
 ```bash
 cd /vol1/devel
-docker load -i alchemist-arsenal-0.2.0-0.tar
-appcenter-cli install-fpk alchemist-arsenal-0.2.0-0.fpk
+docker load -i alchemist-arsenal-0.2.0-1.tar
+appcenter-cli install-fpk alchemist-arsenal-0.2.0-1.fpk
 ```
 
 也可以直接通过应用中心界面安装 `.fpk`。
 
-> 默认镜像为 `ghcr.io/eastsirius/alchemist-arsenal:0.2.0-0`。设备可联网拉取时直接安装；离线环境可先 `docker load` 构建脚本导出的 tar 包，或通过 `ARSENAL_IMAGE` 覆盖镜像地址。
+> 默认镜像为 `ghcr.io/eastsirius/alchemist-arsenal:0.2.0-1`。设备可联网拉取时直接安装；离线环境可先 `docker load` 构建脚本导出的 tar 包，或通过 `ARSENAL_IMAGE` 覆盖镜像地址。
 
 ### 3. 访问
 
@@ -185,9 +185,9 @@ appcenter-cli install-fpk alchemist-arsenal-0.2.0-0.fpk
 ```bash
 appcenter-cli stop alchemist-arsenal
 appcenter-cli uninstall alchemist-arsenal   # 以设备实际命令为准
-docker rmi ghcr.io/eastsirius/alchemist-arsenal:0.2.0-0
-rm -f /vol1/devel/alchemist-arsenal-0.2.0-0.fpk
-rm -f /vol1/devel/alchemist-arsenal-0.2.0-0.tar
+docker rmi ghcr.io/eastsirius/alchemist-arsenal:0.2.0-1
+rm -f /vol1/devel/alchemist-arsenal-0.2.0-1.fpk
+rm -f /vol1/devel/alchemist-arsenal-0.2.0-1.tar
 ```
 
 > 请勿在可用目录 `/vol1/devel` 之外留下测试文件。
@@ -208,8 +208,8 @@ sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-37.0" 
 
 未提供签名环境变量时产出 debug APK；提供 `ANDROID_KEYSTORE_PATH` 等变量后产出 release APK。产物：
 
-- `dist/alchemist-arsenal-0.2.0-0-debug.apk`
-- 或 `dist/alchemist-arsenal-0.2.0-0.apk`
+- `dist/alchemist-arsenal-0.2.0-1-debug.apk`
+- 或 `dist/alchemist-arsenal-0.2.0-1.apk`
 
 移动端服务器管理与 fnos.net 说明见 [移动端说明](mobile.md)。
 

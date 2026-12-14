@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: 炼金术士的军火库 API
-  version: 0.2.0-0
+  version: 0.2.0-1
   description: |
     应用同时支持两种运行形态：
     - standalone：本地账号 + 会话 Cookie（Web）或 Bearer 令牌（Android APP）

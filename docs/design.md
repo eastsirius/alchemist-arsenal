@@ -3,7 +3,7 @@
 - 应用中文名：炼金术士的军火库
 - 应用英文名：Alchemist's Arsenal
 - 代码项目名：alchemist-arsenal
-- 应用版本：0.2.0-0
+- 应用版本：0.2.0-1
 - 文档状态：已确认
 
 ## 一、总体方案
@@ -208,9 +208,9 @@
 
 ## 十二、版本与镜像
 
-- 应用版本 `0.2.0-0`
-- `fnpack` 仅支持 `x.y.z[-整数]`，当前版本 `0.2.0-0` 直接兼容
-- 镜像地址：`ghcr.io/eastsirius/alchemist-arsenal`，版本标签 `0.2.0-0`
+- 应用版本 `0.2.0-1`
+- `fnpack` 仅支持 `x.y.z[-整数]`，当前版本 `0.2.0-1` 直接兼容
+- 镜像地址：`ghcr.io/eastsirius/alchemist-arsenal`，版本标签 `0.2.0-1`
 
 ## 十三、多端前端与 Android APP
 

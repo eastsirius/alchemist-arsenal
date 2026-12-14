@@ -1,0 +1,22 @@
+# 统一使用 LF，避免 Windows 检出后脚本与 Dockerfile 在 WSL/Linux 中无法执行
+* text=auto eol=lf
+
+# Windows 批处理保持 CRLF
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+
+# 二进制文件不做换行转换
+*.png   binary
+*.PNG   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.webp  binary
+*.ico   binary
+*.apk   binary
+*.fpk   binary
+*.tar   binary
+*.gz    binary
+*.xz    binary
+*.zip   binary
+*.jar   binary
