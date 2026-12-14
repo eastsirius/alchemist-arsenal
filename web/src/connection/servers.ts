@@ -61,6 +61,13 @@ export function launchUrl(profile: ServerProfile, preferRemote = false): string 
   return appLaunchUrl(base)
 }
 
+// fnosLoginUrl 返回飞牛登录入口。登录成功后由 fnOS 跳转到应用。
+export function fnosLoginUrl(baseUrl: string): string {
+  const origin = new URL(normalizeBaseUrl(baseUrl)).origin
+  const redirect = `${GATEWAY_PATH}/`
+  return `${origin}/login?redirect_uri=${encodeURIComponent(redirect)}`
+}
+
 export function detectKindFromUrl(raw: string): ServerKind | undefined {
   try {
     const host = new URL(raw).hostname.toLowerCase()

@@ -102,15 +102,20 @@ func (s *Store) ListLocalUsers(ctx context.Context) ([]model.User, error) {
 	return users, err
 }
 
-// UpsertFnOSUser 根据网关身份创建或更新飞牛用户，并绑定待加入邀请。
+const fnosLoginTouchInterval = 5 * time.Minute
+
+// UpsertFnOSUser 根据网关身份创建飞牛用户，并在身份变化或登录时间过期时更新。
+// 为避免每个请求都写数据库造成 SQLite 锁竞争，常规请求不再更新用户。
 func (s *Store) UpsertFnOSUser(ctx context.Context, uid, username string, isAdmin bool) (*model.User, error) {
 	now := time.Now().UTC()
 	var user model.User
+	bindInvites := false
 
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		err := tx.Where("auth_source = ? AND external_uid = ?", model.AuthSourceFnOS, uid).First(&user).Error
 		switch {
 		case err == nil:
+			updates := make(map[string]any, 4)
 			if user.Username != username {
 				var n int64
 				if err := tx.Model(&model.User{}).
@@ -121,20 +126,27 @@ func (s *Store) UpsertFnOSUser(ctx context.Context, uid, username string, isAdmi
 				if n > 0 {
 					return ErrUsernameConflict
 				}
+				updates["username"] = username
+				updates["display_name"] = username
+				user.Username = username
+				user.DisplayName = username
+				bindInvites = true
+			} else if user.DisplayName != username {
+				updates["display_name"] = username
+				user.DisplayName = username
 			}
-			if err := tx.Model(&user).Updates(map[string]any{
-				"username":          username,
-				"display_name":      username,
-				"is_platform_admin": isAdmin,
-				"last_login_at":     now,
-			}).Error; err != nil {
-				return err
+			if user.IsPlatformAdmin != isAdmin {
+				updates["is_platform_admin"] = isAdmin
+				user.IsPlatformAdmin = isAdmin
 			}
-			user.Username = username
-			user.DisplayName = username
-			user.IsPlatformAdmin = isAdmin
-			user.LastLoginAt = &now
-			return nil
+			if user.LastLoginAt == nil || now.Sub(*user.LastLoginAt) >= fnosLoginTouchInterval {
+				updates["last_login_at"] = now
+				user.LastLoginAt = &now
+			}
+			if len(updates) == 0 {
+				return nil
+			}
+			return tx.Model(&user).Updates(updates).Error
 		case !errors.Is(err, gorm.ErrRecordNotFound):
 			return err
 		}
@@ -157,13 +169,19 @@ func (s *Store) UpsertFnOSUser(ctx context.Context, uid, username string, isAdmi
 			IsPlatformAdmin: isAdmin,
 			LastLoginAt:     &now,
 		}
-		return tx.Create(&user).Error
+		if err := tx.Create(&user).Error; err != nil {
+			return err
+		}
+		bindInvites = true
+		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	if err := s.BindInvites(ctx, user.Username, user.ID); err != nil {
-		return nil, err
+	if bindInvites {
+		if err := s.BindInvites(ctx, user.Username, user.ID); err != nil {
+			return nil, err
+		}
 	}
 	return &user, nil
 }

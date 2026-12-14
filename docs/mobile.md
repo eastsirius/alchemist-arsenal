@@ -85,13 +85,13 @@ export ANDROID_KEY_PASSWORD=...
 
 ### 2.4 飞牛部署与 fnos.net
 
-飞牛部署不在 APP 内直接调用业务 API，而是在应用内 WebView 中打开：
+飞牛部署不在 APP 内直接调用业务 API，而是在应用内 WebView 中打开飞牛登录页，登录成功后再跳转到应用：
 
 ```
-https://<主机>/app/alchemist-arsenal/
+https://<主机>/login?redirect_uri=%2Fapp%2Falchemist-arsenal%2F
 ```
 
-登录、网关注入身份与 Cookie 全部由飞牛完成。服务器可同时保存：
+登录、网关注入身份与 Cookie 全部由飞牛完成。直接打开 `/app/alchemist-arsenal/` 时，未建立 NAS 会话会被网关返回 `invalid token`。服务器可同时保存：
 
 - 局域网地址：`http://192.168.1.10:5666`
 - 远程地址：`https://<FNID>.fnos.net`
@@ -133,9 +133,9 @@ FN Connect 说明：
 
 版本号规则：
 
-- 发布标签与 APP `versionName` 使用完整版本，如 `0.2.0-1`。
-- `versionCode = major*1000000 + minor*10000 + patch*100 + 修订号`，例如 `0.2.0-1 → 20001`，确保同基线版本的升级可被 Android 接受。
-- 更新检查按 `x.y.z[-r]` 比较；`0.2.0-1` 高于 `0.2.0` 与 `0.2.0-0`。
+- 发布标签与 APP `versionName` 使用完整版本，如 `0.2.0-2`。
+- `versionCode = major*1000000 + minor*10000 + patch*100 + 修订号`，例如 `0.2.0-2 → 20001`，确保同基线版本的升级可被 Android 接受。
+- 更新检查按 `x.y.z[-r]` 比较；`0.2.0-2` 高于 `0.2.0` 与 `0.2.0-0`。
 
 ## 三、安全说明
 

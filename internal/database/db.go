@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/glebarez/sqlite"
@@ -32,12 +33,32 @@ func Open(cfg config.Config) (*gorm.DB, error) {
 		if err := os.MkdirAll(filepath.Dir(cfg.DBPath), 0o755); err != nil {
 			return nil, fmt.Errorf("创建数据库目录失败: %w", err)
 		}
-		db, err := gorm.Open(sqlite.Open(cfg.DBPath), gormCfg)
+		db, err := gorm.Open(sqlite.Open(sqliteDSN(cfg.DBPath)), gormCfg)
 		if err != nil {
 			return nil, fmt.Errorf("连接 SQLite 失败: %w", err)
 		}
+		sqlDB, err := db.DB()
+		if err != nil {
+			return nil, fmt.Errorf("获取 SQLite 连接失败: %w", err)
+		}
+		// SQLite 同时只允许一个写入者；串行化连接可避免并发请求触发 SQLITE_BUSY。
+		sqlDB.SetMaxOpenConns(1)
+		sqlDB.SetMaxIdleConns(1)
+		sqlDB.SetConnMaxLifetime(0)
 		return db, nil
 	}
+}
+
+// sqliteDSN 为 SQLite 追加 WAL 与锁等待参数，降低并发读写冲突。
+func sqliteDSN(path string) string {
+	separator := "?"
+	if strings.Contains(path, "?") {
+		separator = "&"
+	}
+	return path + separator +
+		"_pragma=busy_timeout(5000)" +
+		"&_pragma=journal_mode(WAL)" +
+		"&_pragma=synchronous(NORMAL)"
 }
 
 // Close 关闭数据库连接。

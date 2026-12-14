@@ -1,9 +1,10 @@
 appname=alchemist-arsenal
-version=0.2.0-1
+version=0.2.0-2
 display_name=炼金术士的军火库
 desc=一款支持多用户、多工作空间分享的物品管理飞牛应用。
 source=thirdparty
 platform=all
+install_type=
 
 maintainer=eastsirius
 maintainer_url=https://gitee.com/eastsirius/alchemist-arsenal

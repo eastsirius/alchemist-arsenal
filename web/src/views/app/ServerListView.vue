@@ -79,7 +79,7 @@ import { Moon, Plus, Sunny } from '@element-plus/icons-vue'
 import native from '@native'
 import { useServerStore } from '@/stores/server'
 import { useThemeStore } from '@/stores/theme'
-import { detectServer, launchUrl, type ServerProfile } from '@/connection/servers'
+import { detectServer, fnosLoginUrl, launchUrl, type ServerProfile } from '@/connection/servers'
 import { fnosBrowserOpen } from '@/platform/fnos-session'
 
 const { t } = useI18n()
@@ -95,23 +95,24 @@ onMounted(async () => {
 })
 
 async function preferredFnOSUrl(profile: ServerProfile): Promise<{ url: string; lan: boolean }> {
-  const lanUrl = launchUrl(profile)
-  if (!profile.remoteUrl) return { url: lanUrl, lan: true }
+  // 飞牛网关要求先建立 NAS 登录会话；直接打开应用路径会返回 invalid token。
+  const lanLoginUrl = fnosLoginUrl(profile.baseUrl)
+  if (!profile.remoteUrl) return { url: lanLoginUrl, lan: true }
   try {
-    const result = await native.probe(lanUrl, 3000)
+    const result = await native.probe(launchUrl(profile), 3000)
     if (result.status >= 200 && result.status < 400) {
-      return { url: lanUrl, lan: true }
+      return { url: lanLoginUrl, lan: true }
     }
     if (result.status === 401 || result.status === 403) {
-      return { url: lanUrl, lan: true }
+      return { url: lanLoginUrl, lan: true }
     }
   } catch (error) {
     if (profile.allowSelfSigned && /certificate|ssl/i.test(String(error))) {
-      return { url: lanUrl, lan: true }
+      return { url: lanLoginUrl, lan: true }
     }
     /* 局域网不可达，使用远程地址 */
   }
-  return { url: launchUrl(profile, true), lan: false }
+  return { url: fnosLoginUrl(profile.remoteUrl), lan: false }
 }
 
 async function connect(profile: ServerProfile) {
