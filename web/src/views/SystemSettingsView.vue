@@ -174,17 +174,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useI18n } from 'vue-i18n'
-import native from '@native'
 import api, { errorMessage } from '@/api/client'
 import type { User } from '@/api/types'
 import MarkdownView from '@/components/markdown/MarkdownView.vue'
 import { useAppStore } from '@/stores/app'
 import { useLayout } from '@/platform/layout'
 import { isAppBuild } from '@/platform/target'
-import { checkForUpdate, type UpdateCheckResult } from '@/platform/update'
+import { useAppUpdate } from '@/platform/update/useAppUpdate'
 import { useAuthStore } from '@/stores/auth'
 
 const { t } = useI18n()
@@ -204,16 +203,19 @@ const createForm = reactive({ username: '', displayName: '', password: '' })
 
 const canManageUsers = computed(() => app.mode === 'standalone' && auth.isPlatformAdmin)
 
-const currentAppVersion = ref('')
-const updateChecking = ref(false)
-const updateError = ref('')
-const updateResult = ref<UpdateCheckResult | null>(null)
-const downloading = ref(false)
-const downloadPercent = ref(0)
-let disposeProgress: (() => void) | null = null
-
-const latestRelease = computed(() => updateResult.value?.latest ?? null)
-const updateAvailable = computed(() => updateResult.value?.updateAvailable ?? false)
+const {
+  currentVersion: currentAppVersion,
+  checking: updateChecking,
+  error: updateError,
+  latestRelease,
+  updateAvailable,
+  downloading,
+  downloadPercent,
+  ensureCurrentVersion,
+  loadUpdateInfo,
+  upgrade,
+  openReleasePage,
+} = useAppUpdate()
 
 onMounted(async () => {
   if (!app.loaded) {
@@ -228,84 +230,10 @@ onMounted(async () => {
     await loadUsers()
   }
   if (isAppBuild) {
-    try {
-      const info = await native.appVersion()
-      currentAppVersion.value = info.version
-    } catch {
-      currentAppVersion.value = app.version
-    }
-    disposeProgress = await native.onApkDownloadProgress((percent) => {
-      downloadPercent.value = percent
-    })
+    await ensureCurrentVersion()
     await loadUpdateInfo()
   }
 })
-
-onUnmounted(() => {
-  disposeProgress?.()
-  disposeProgress = null
-})
-
-async function loadUpdateInfo() {
-  if (!isAppBuild) return
-  updateChecking.value = true
-  updateError.value = ''
-  try {
-    if (!currentAppVersion.value) {
-      const info = await native.appVersion()
-      currentAppVersion.value = info.version
-    }
-    updateResult.value = await checkForUpdate(currentAppVersion.value || '0.0.0')
-  } catch (err) {
-    updateResult.value = null
-    updateError.value = `${t('system.updateCheckFailed')}：${errorMessage(err)}`
-  } finally {
-    updateChecking.value = false
-  }
-}
-
-async function upgrade() {
-  const release = latestRelease.value
-  if (!release?.apk) {
-    ElMessage.warning(t('system.noApk'))
-    return
-  }
-  try {
-    const allowed = await native.canInstallPackages()
-    if (!allowed) {
-      await ElMessageBox.confirm(t('system.installPermissionHint'), t('system.installPermissionTitle'), {
-        confirmButtonText: t('system.goSettings'),
-        cancelButtonText: t('common.cancel'),
-        type: 'warning',
-      })
-      await native.openInstallSettings()
-      return
-    }
-  } catch {
-    return
-  }
-
-  downloading.value = true
-  downloadPercent.value = 0
-  try {
-    await native.downloadAndInstallApk({
-      url: release.apk.url,
-      fileName: release.apk.name || `alchemist-arsenal-${release.version}.apk`,
-    })
-    ElMessage.success(t('system.installStarted'))
-  } catch (err) {
-    ElMessage.error(errorMessage(err))
-  } finally {
-    downloading.value = false
-  }
-}
-
-function openReleasePage() {
-  const url =
-    latestRelease.value?.pageUrl ||
-    'https://github.com/eastsirius/alchemist-arsenal/releases/latest'
-  window.open(url, '_blank', 'noopener,noreferrer')
-}
 
 function formatDate(value: string) {
   const date = new Date(value)

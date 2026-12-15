@@ -98,10 +98,15 @@ const form = reactive({
 onMounted(async () => {
   if (!server.ready) await server.init()
   const id = String(route.params.id ?? '')
-  if (!id) return
+  if (!id) {
+    await router.replace({ name: 'app-servers' })
+    return
+  }
   const profile = server.profiles.find((item) => item.id === id)
   if (!profile) {
-    await router.replace({ name: 'app-servers' })
+    await router.replace(
+      server.profiles.length > 0 ? { name: 'app-servers' } : { name: 'server-new' },
+    )
     return
   }
   editing.value = true
@@ -171,34 +176,16 @@ async function save() {
       kind = form.kind
     }
 
-    if (editing.value) {
-      const id = String(route.params.id)
-      await server.updateServer(id, {
-        name: form.name.trim(),
-        kind,
-        baseUrl,
-        remoteUrl: form.remoteUrl.trim() || undefined,
-        allowSelfSigned: form.allowSelfSigned,
-      })
-      ElMessage.success(t('server.saved'))
-      await router.replace({ name: 'app-servers' })
-      return
-    }
-
-    const profile = await server.addServer({
+    const id = String(route.params.id)
+    await server.updateServer(id, {
       name: form.name.trim(),
       kind,
       baseUrl,
       remoteUrl: form.remoteUrl.trim() || undefined,
       allowSelfSigned: form.allowSelfSigned,
     })
-    await server.setActive(profile.id)
     ElMessage.success(t('server.saved'))
-    if (kind === 'fnos') {
-      await router.replace({ name: 'app-servers' })
-    } else {
-      await router.replace({ name: 'workspaces' })
-    }
+    await router.replace({ name: 'app-servers' })
   } catch (err) {
     ElMessage.error(err instanceof Error ? err.message : t('server.unreachable'))
   } finally {

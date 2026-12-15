@@ -33,7 +33,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/app/servers/new',
     name: 'server-new',
-    component: () => import('@/views/app/ServerEditView.vue'),
+    component: () => import('@/views/app/ServerAddView.vue'),
     meta: { appOnly: true, bare: true },
   },
   {
@@ -47,6 +47,12 @@ const routes: RouteRecordRaw[] = [
     name: 'server-login',
     component: () => import('@/views/app/ServerLoginView.vue'),
     meta: { appOnly: true, bare: true, public: true },
+  },
+  {
+    path: '/app/servers/:id/open',
+    name: 'server-open',
+    component: () => import('@/views/app/ServerOpenView.vue'),
+    meta: { appOnly: true, bare: true },
   },
   {
     path: '/',
@@ -143,24 +149,32 @@ async function appGuard(to: import('vue-router').RouteLocationNormalized) {
     await server.init()
   }
 
+  const isManagePage =
+    to.name === 'app-servers' || to.name === 'server-new' || to.name === 'server-edit'
+
+  if (server.profiles.length === 0) {
+    if (to.name === 'server-new') return true
+    return { name: 'server-new' }
+  }
+
   if (!server.activeId) {
-    if (to.name === 'app-servers' || to.name === 'server-new') return true
+    if (isManagePage) return true
     return { name: 'app-servers' }
   }
 
   const active = server.activeServer
-  if (!active) return { name: 'app-servers' }
-
-  if (active.kind === 'fnos') {
-    if (to.name === 'app-servers' || to.name === 'server-new' || to.name === 'server-edit') {
-      return true
-    }
+  if (!active) {
+    if (isManagePage) return true
     return { name: 'app-servers' }
   }
 
-  if (to.name === 'app-servers' || to.name === 'server-new' || to.name === 'server-edit') {
-    return true
+  if (active.kind === 'fnos') {
+    if (isManagePage) return true
+    if (to.name === 'server-open' && String(to.params.id) === active.id) return true
+    return { name: 'server-open', params: { id: active.id } }
   }
+
+  if (isManagePage) return true
 
   const app = useAppStore()
   if (!app.loaded) {
@@ -170,13 +184,13 @@ async function appGuard(to: import('vue-router').RouteLocationNormalized) {
       if (to.name === 'server-login') return true
       return {
         name: 'server-login',
-        params: { id: server.activeId },
+        params: { id: active.id },
         query: { redirect: to.fullPath },
       }
     }
   }
   if (app.mode === 'fnos') {
-    return { name: 'app-servers' }
+    return { name: 'server-open', params: { id: active.id } }
   }
   if (app.setupRequired) {
     return to.name === 'setup' ? true : { name: 'setup' }
@@ -187,11 +201,14 @@ async function appGuard(to: import('vue-router').RouteLocationNormalized) {
   if (to.name === 'setup') {
     return { name: 'workspaces' }
   }
+  if (to.name === 'server-open') {
+    return { name: 'server-login', params: { id: active.id } }
+  }
 
   if (!server.token) {
     return {
       name: 'server-login',
-      params: { id: server.activeId },
+      params: { id: active.id },
       query: { redirect: to.fullPath },
     }
   }
@@ -209,7 +226,7 @@ async function appGuard(to: import('vue-router').RouteLocationNormalized) {
     } catch {
       return {
         name: 'server-login',
-        params: { id: server.activeId },
+        params: { id: active.id },
         query: { redirect: to.fullPath },
       }
     }

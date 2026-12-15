@@ -1,10 +1,21 @@
 <template>
   <div class="page server-page">
     <header class="server-head">
-      <div>
-        <div class="eyebrow">SERVERS</div>
-        <h1 class="page-title">{{ t('server.title') }}</h1>
-        <p class="page-subtitle">{{ t('server.subtitle') }}</p>
+      <div class="server-head-main">
+        <button
+          v-if="server.profiles.length > 0"
+          class="icon-btn head-back"
+          type="button"
+          :aria-label="t('common.back')"
+          @click="goBack"
+        >
+          <el-icon><ArrowLeft /></el-icon>
+        </button>
+        <div>
+          <div class="eyebrow">SERVERS</div>
+          <h1 class="page-title">{{ t('server.title') }}</h1>
+          <p class="page-subtitle">{{ t('server.manageSubtitle') }}</p>
+        </div>
       </div>
       <div class="server-head-actions">
         <button class="icon-btn" type="button" :aria-label="t('nav.theme')" @click="theme.toggle()">
@@ -55,7 +66,7 @@
             :loading="busyId === profile.id"
             @click="connect(profile)"
           >
-            {{ profile.kind === 'fnos' ? t('server.open') : t('server.connect') }}
+            {{ connectLabel(profile) }}
           </el-button>
           <el-button size="small" @click="edit(profile)">{{ t('common.edit') }}</el-button>
           <el-button text size="small" :loading="testingId === profile.id" @click="test(profile)">
@@ -75,12 +86,11 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useI18n } from 'vue-i18n'
-import { Moon, Plus, Sunny } from '@element-plus/icons-vue'
+import { ArrowLeft, Moon, Plus, Sunny } from '@element-plus/icons-vue'
 import native from '@native'
 import { useServerStore } from '@/stores/server'
 import { useThemeStore } from '@/stores/theme'
-import { detectServer, fnosLoginUrl, launchUrl, type ServerProfile } from '@/connection/servers'
-import { fnosBrowserOpen } from '@/platform/fnos-session'
+import { detectServer, launchUrl, type ServerProfile } from '@/connection/servers'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -92,27 +102,35 @@ const testingId = ref('')
 
 onMounted(async () => {
   if (!server.ready) await server.init()
+  if (server.profiles.length === 0) {
+    await router.replace({ name: 'server-new' })
+  }
 })
 
-async function preferredFnOSUrl(profile: ServerProfile): Promise<{ url: string; lan: boolean }> {
-  // 飞牛网关要求先建立 NAS 登录会话；直接打开应用路径会返回 invalid token。
-  const lanLoginUrl = fnosLoginUrl(profile.baseUrl)
-  if (!profile.remoteUrl) return { url: lanLoginUrl, lan: true }
-  try {
-    const result = await native.probe(launchUrl(profile), 3000)
-    if (result.status >= 200 && result.status < 400) {
-      return { url: lanLoginUrl, lan: true }
-    }
-    if (result.status === 401 || result.status === 403) {
-      return { url: lanLoginUrl, lan: true }
-    }
-  } catch (error) {
-    if (profile.allowSelfSigned && /certificate|ssl/i.test(String(error))) {
-      return { url: lanLoginUrl, lan: true }
-    }
-    /* 局域网不可达，使用远程地址 */
+function connectLabel(profile: ServerProfile) {
+  if (profile.id !== server.activeId) return t('server.setActive')
+  return profile.kind === 'fnos' ? t('server.open') : t('server.connect')
+}
+
+async function goBack() {
+  if (server.profiles.length === 0) {
+    await router.replace({ name: 'server-new' })
+    return
   }
-  return { url: fnosLoginUrl(profile.remoteUrl), lan: false }
+  const active = server.activeServer
+  if (!active) {
+    await router.replace({ name: 'app-servers' })
+    return
+  }
+  if (active.kind === 'fnos') {
+    await router.replace({ name: 'server-open', params: { id: active.id } })
+    return
+  }
+  if (server.token) {
+    await router.replace({ name: 'workspaces' })
+    return
+  }
+  await router.replace({ name: 'server-login', params: { id: active.id } })
 }
 
 async function connect(profile: ServerProfile) {
@@ -120,21 +138,13 @@ async function connect(profile: ServerProfile) {
   try {
     await server.setActive(profile.id)
     if (profile.kind === 'fnos') {
-      const target = await preferredFnOSUrl(profile)
-      await native.openFnOSBrowser({
-        url: target.url,
-        title: profile.name,
-        allowSelfSigned: Boolean(profile.allowSelfSigned && target.lan),
-        dark: theme.dark,
-      })
-      fnosBrowserOpen.value = true
-      ElMessage.success(t('server.opened'))
+      await router.replace({ name: 'server-open', params: { id: profile.id } })
       return
     }
     if (server.token) {
-      await router.push({ name: 'workspaces' })
+      await router.replace({ name: 'workspaces' })
     } else {
-      await router.push({ name: 'server-login', params: { id: profile.id } })
+      await router.replace({ name: 'server-login', params: { id: profile.id } })
     }
   } catch (err) {
     ElMessage.error(err instanceof Error ? err.message : t('server.unreachable'))
@@ -185,6 +195,9 @@ async function remove(profile: ServerProfile) {
   }
   await server.removeServer(profile.id)
   ElMessage.success(t('server.deleted'))
+  if (server.profiles.length === 0) {
+    await router.replace({ name: 'server-new' })
+  }
 }
 </script>
 
@@ -199,6 +212,16 @@ async function remove(profile: ServerProfile) {
   justify-content: space-between;
   gap: 16px;
   margin-bottom: 22px;
+}
+
+.server-head-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.head-back {
+  margin-top: 4px;
 }
 
 .server-head-actions {
@@ -345,6 +368,11 @@ async function remove(profile: ServerProfile) {
   .server-head {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .server-head-actions {
+    width: 100%;
+    justify-content: flex-end;
   }
 
   .server-grid {

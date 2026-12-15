@@ -39,7 +39,7 @@ async function bootstrap() {
       if (id) {
         void router.replace({ name: 'server-login', params: { id } })
       } else {
-        void router.replace({ name: 'app-servers' })
+        void router.replace({ name: 'server-new' })
       }
     })
 
@@ -72,8 +72,15 @@ async function bootstrap() {
         return
       }
       const current = router.currentRoute.value
-      const rootRoutes = new Set(['app-servers', 'server-login', 'workspaces', 'server-edit'])
-      if (current.name && !rootRoutes.has(String(current.name))) {
+      const name = String(current.name ?? '')
+      const isRootPage =
+        server.profiles.length === 0
+          ? name === 'server-new'
+          : name === 'server-login' ||
+            name === 'server-open' ||
+            name === 'workspaces' ||
+            name === 'setup'
+      if (current.name && !isRootPage) {
         router.back()
         return
       }

@@ -68,6 +68,31 @@ export function fnosLoginUrl(baseUrl: string): string {
   return `${origin}/login?redirect_uri=${encodeURIComponent(redirect)}`
 }
 
+// preferredFnOSLoginUrl 选择飞牛登录入口：局域网可达时优先局域网，否则回退远程地址。
+export async function preferredFnOSLoginUrl(
+  profile: ServerProfile,
+): Promise<{ url: string; lan: boolean }> {
+  // 飞牛网关要求先建立 NAS 登录会话；直接打开应用路径会返回 invalid token。
+  const lanLoginUrl = fnosLoginUrl(profile.baseUrl)
+  if (!profile.remoteUrl) return { url: lanLoginUrl, lan: true }
+  try {
+    const result = await native.probe(launchUrl(profile), 3000)
+    if (
+      (result.status >= 200 && result.status < 400) ||
+      result.status === 401 ||
+      result.status === 403
+    ) {
+      return { url: lanLoginUrl, lan: true }
+    }
+  } catch (error) {
+    if (profile.allowSelfSigned && /certificate|ssl/i.test(String(error))) {
+      return { url: lanLoginUrl, lan: true }
+    }
+    /* 局域网不可达，使用远程地址 */
+  }
+  return { url: fnosLoginUrl(profile.remoteUrl), lan: false }
+}
+
 export function detectKindFromUrl(raw: string): ServerKind | undefined {
   try {
     const host = new URL(raw).hostname.toLowerCase()
