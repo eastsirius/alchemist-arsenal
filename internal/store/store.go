@@ -374,6 +374,7 @@ func (s *Store) DeleteWorkspaceData(ctx context.Context, workspaceID int64) erro
 			{&model.LabelIcon{}},
 			{&model.Label{}},
 			{&model.LabelType{}},
+			{&model.LabelTemplate{}},
 			{&model.WorkspaceInvite{}},
 			{&model.WorkspaceMember{}},
 		}

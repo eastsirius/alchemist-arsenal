@@ -113,4 +113,8 @@ var (
 	ItemDetailTooLong            = New(http.StatusBadRequest, "ITEM_DETAIL_TOO_LONG", "errors.item_detail_too_long")
 	ItemRemarkTooLong            = New(http.StatusBadRequest, "ITEM_REMARK_TOO_LONG", "errors.item_remark_too_long")
 	ItemTagInvalid               = New(http.StatusBadRequest, "ITEM_TAG_INVALID", "errors.item_tag_invalid")
+	LabelTemplateNotFound        = New(http.StatusNotFound, "LABEL_TEMPLATE_NOT_FOUND", "errors.label_template_not_found")
+	LabelTemplateNameExists      = New(http.StatusConflict, "LABEL_TEMPLATE_NAME_EXISTS", "errors.label_template_name_exists")
+	LabelTemplateNameTooLong     = New(http.StatusBadRequest, "LABEL_TEMPLATE_NAME_TOO_LONG", "errors.label_template_name_too_long")
+	LabelTemplateInvalid         = New(http.StatusBadRequest, "LABEL_TEMPLATE_INVALID", "errors.label_template_invalid")
 )

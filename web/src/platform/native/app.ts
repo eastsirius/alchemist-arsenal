@@ -20,6 +20,7 @@ import type {
   PrinterScanResult,
   PrinterStatusInfo,
   PrinterStatusResponse,
+  QrScanResult,
 } from './types'
 
 interface FnOSBrowserPlugin {
@@ -80,6 +81,12 @@ interface DeliPrinterPlugin {
 }
 
 const DeliPrinter = registerPlugin<DeliPrinterPlugin>('DeliPrinter')
+
+interface QrScannerPlugin {
+  scan(): Promise<{ text?: string }>
+}
+
+const QrScanner = registerPlugin<QrScannerPlugin>('QrScanner')
 
 async function subscribePrinter<T>(
   eventName: string,
@@ -239,6 +246,11 @@ export const native: NativeBridge = {
       body: bodyText(response.data),
       headers,
     }
+  },
+
+  async scanQr(): Promise<QrScanResult> {
+    const result = await QrScanner.scan()
+    return { text: typeof result?.text === 'string' ? result.text : '' }
   },
 
   async printerAvailability(): Promise<PrinterAvailability> {

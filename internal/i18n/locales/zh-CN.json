@@ -83,5 +83,9 @@
   {"id": "errors.item_attachment_invalid", "other": "附件无效"},
   {"id": "errors.item_detail_too_long", "other": "详情不能超过 100000 个字符"},
   {"id": "errors.item_remark_too_long", "other": "备注不能超过 1024 个字符"},
-  {"id": "errors.item_tag_invalid", "other": "标签无效"}
+  {"id": "errors.item_tag_invalid", "other": "标签无效"},
+  {"id": "errors.label_template_not_found", "other": "标签模版不存在"},
+  {"id": "errors.label_template_name_exists", "other": "同类型标签模版名称已存在"},
+  {"id": "errors.label_template_name_too_long", "other": "模版名称不能超过 64 个字符"},
+  {"id": "errors.label_template_invalid", "other": "标签模版内容无效"}
 ]

@@ -93,6 +93,21 @@ const routes: RouteRecordRaw[] = [
         name: 'workspace-items',
         component: () => import('@/views/ItemsView.vue'),
       },
+      {
+        path: 'workspaces/:id/label-templates',
+        name: 'workspace-label-templates',
+        component: () => import('@/views/LabelTemplatesView.vue'),
+      },
+      {
+        path: 'workspaces/:id/label-templates/new',
+        name: 'workspace-label-template-new',
+        component: () => import('@/views/LabelTemplateEditorView.vue'),
+      },
+      {
+        path: 'workspaces/:id/label-templates/:templateId/edit',
+        name: 'workspace-label-template-edit',
+        component: () => import('@/views/LabelTemplateEditorView.vue'),
+      },
       { path: 'system', name: 'system', component: () => import('@/views/SystemSettingsView.vue') },
     ],
   },

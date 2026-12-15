@@ -14,19 +14,24 @@
         <el-tag size="small" effect="plain" class="node-type">{{ data.type.name }}</el-tag>
         <span v-if="data.description" class="node-desc">{{ data.description }}</span>
         <span v-if="data.children?.length" class="node-count">{{ data.children.length }}</span>
-        <div v-if="canManage" class="node-actions">
-          <el-tooltip :content="t('container.addChild')" placement="top">
-            <el-button link size="small" :icon="Plus" @click.stop="$emit('add-child', data)" />
+        <div class="node-actions">
+          <el-tooltip :content="t('item.printLabel')" placement="top">
+            <el-button link size="small" :icon="Printer" @click.stop="$emit('print', data)" />
           </el-tooltip>
-          <el-tooltip :content="t('common.edit')" placement="top">
-            <el-button link size="small" :icon="Edit" @click.stop="$emit('edit', data)" />
-          </el-tooltip>
-          <el-tooltip :content="t('container.move')" placement="top">
-            <el-button link size="small" :icon="Rank" @click.stop="$emit('move', data)" />
-          </el-tooltip>
-          <el-tooltip :content="t('common.delete')" placement="top">
-            <el-button link size="small" type="danger" :icon="Delete" @click.stop="$emit('remove', data)" />
-          </el-tooltip>
+          <template v-if="canManage">
+            <el-tooltip :content="t('container.addChild')" placement="top">
+              <el-button link size="small" :icon="Plus" @click.stop="$emit('add-child', data)" />
+            </el-tooltip>
+            <el-tooltip :content="t('common.edit')" placement="top">
+              <el-button link size="small" :icon="Edit" @click.stop="$emit('edit', data)" />
+            </el-tooltip>
+            <el-tooltip :content="t('container.move')" placement="top">
+              <el-button link size="small" :icon="Rank" @click.stop="$emit('move', data)" />
+            </el-tooltip>
+            <el-tooltip :content="t('common.delete')" placement="top">
+              <el-button link size="small" type="danger" :icon="Delete" @click.stop="$emit('remove', data)" />
+            </el-tooltip>
+          </template>
         </div>
       </div>
     </template>
@@ -35,7 +40,7 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { Delete, Edit, Plus, Rank } from '@element-plus/icons-vue'
+import { Delete, Edit, Plus, Printer, Rank } from '@element-plus/icons-vue'
 import type { Container } from '@/api/types'
 import ContainerIcon from './ContainerIcon.vue'
 
@@ -50,6 +55,7 @@ defineEmits<{
   (e: 'edit', container: Container): void
   (e: 'move', container: Container): void
   (e: 'remove', container: Container): void
+  (e: 'print', container: Container): void
 }>()
 
 const { t } = useI18n()

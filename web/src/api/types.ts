@@ -342,3 +342,60 @@ export interface LabelPayload {
   parent_id: number
   icon: LabelIconRef
 }
+
+export type LabelTemplateKind = 'item' | 'container'
+export type LabelTemplatePaperSize = 'deli_q1a'
+export type LabelTemplateOrientation = 'portrait' | 'landscape'
+export type LabelTemplateTextAlign = 'left' | 'center' | 'right'
+
+export interface LabelTemplateTextElement {
+  id: string
+  type: 'text'
+  variable: string
+  x: number
+  y: number
+  width: number
+  height: number
+  align: LabelTemplateTextAlign
+  font_size: number
+  bold?: boolean
+}
+
+export interface LabelTemplateQrElement {
+  id: string
+  type: 'qrcode'
+  x: number
+  y: number
+  size: number
+}
+
+export type LabelTemplateElement = LabelTemplateTextElement | LabelTemplateQrElement
+
+export interface LabelTemplate {
+  id: number
+  workspace_id: number
+  kind: LabelTemplateKind
+  name: string
+  paper_size: LabelTemplatePaperSize
+  orientation: LabelTemplateOrientation
+  schema_version: number
+  elements: LabelTemplateElement[]
+  created_by: number
+  created_at: string
+  updated_at: string
+}
+
+export interface LabelTemplateCreatePayload {
+  kind: LabelTemplateKind
+  name: string
+  paper_size: LabelTemplatePaperSize
+  orientation: LabelTemplateOrientation
+  elements: LabelTemplateElement[]
+}
+
+export interface LabelTemplateUpdatePayload {
+  name?: string
+  paper_size?: LabelTemplatePaperSize
+  orientation?: LabelTemplateOrientation
+  elements?: LabelTemplateElement[]
+}

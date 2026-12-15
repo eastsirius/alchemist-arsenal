@@ -27,6 +27,10 @@ export interface ApkInstallResult {
   size: number
 }
 
+export interface QrScanResult {
+  text: string
+}
+
 export interface PrinterAvailability {
   supported: boolean
   enabled: boolean
@@ -111,6 +115,7 @@ export interface NativeBridge {
   onApkDownloadProgress(callback: (percent: number) => void): Promise<() => void>
 
   probe(url: string, timeoutMs: number): Promise<NativeProbeResult>
+  scanQr(): Promise<QrScanResult>
 
   printerAvailability(): Promise<PrinterAvailability>
   printerRequestPermissions(): Promise<{ granted: boolean }>

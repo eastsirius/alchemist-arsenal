@@ -20,7 +20,6 @@
             {{ t('item.attachedNote') }}
           </span>
           <el-button
-            v-if="canPrint && item.display_status !== 'deprecated'"
             size="small"
             type="primary"
             plain
@@ -65,15 +64,11 @@ import { errorMessage } from '@/api/client'
 import ItemStatusTag from './ItemStatusTag.vue'
 import ItemLogTimeline from './ItemLogTimeline.vue'
 
-const props = withDefaults(
-  defineProps<{
-    modelValue: boolean
-    workspaceId: number
-    itemId: number | null
-    canPrint?: boolean
-  }>(),
-  { canPrint: false },
-)
+const props = defineProps<{
+  modelValue: boolean
+  workspaceId: number
+  itemId: number | null
+}>()
 
 defineEmits<{
   (e: 'update:modelValue', value: boolean): void

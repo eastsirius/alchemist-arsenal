@@ -79,6 +79,13 @@
             {{ t('nav.containers') }}
           </router-link>
           <router-link
+            :to="{ name: 'workspace-label-templates', params: { id } }"
+            :class="{ active: String(route.name).startsWith('workspace-label-template') }"
+          >
+            <el-icon><Postcard /></el-icon>
+            {{ t('nav.labelTemplates') }}
+          </router-link>
+          <router-link
             :to="{ name: 'workspace-members', params: { id } }"
             :class="{ active: route.name === 'workspace-members' }"
           >
@@ -112,6 +119,17 @@
           <b>{{ pageTitle }}</b>
         </div>
         <div class="shell-top-actions">
+          <el-tooltip v-if="isApp && inWorkspace" :content="t('scanner.action')" placement="bottom">
+            <button
+              class="icon-btn"
+              type="button"
+              :aria-label="t('scanner.action')"
+              :disabled="scanningQr"
+              @click="scanWorkspaceQr"
+            >
+              <el-icon><Camera /></el-icon>
+            </button>
+          </el-tooltip>
           <button v-if="isApp" class="server-chip" type="button" @click="openServers">
             <span class="server-dot"></span>
             {{ server.activeServer?.name || t('nav.servers') }}
@@ -159,6 +177,16 @@
         <el-icon><ArrowLeft /></el-icon>
       </button>
       <h1>{{ pageTitle }}</h1>
+      <button
+        v-if="isApp && inWorkspace"
+        class="icon-btn"
+        type="button"
+        :aria-label="t('scanner.action')"
+        :disabled="scanningQr"
+        @click="scanWorkspaceQr"
+      >
+        <el-icon><Camera /></el-icon>
+      </button>
       <button class="icon-btn" type="button" :aria-label="t('nav.more')" @click="drawerOpen = true">
         <el-icon><Menu /></el-icon>
       </button>
@@ -275,6 +303,12 @@
               <el-icon><FolderOpened /></el-icon>{{ t('nav.containers') }}
             </router-link>
             <router-link
+              :to="{ name: 'workspace-label-templates', params: { id } }"
+              :class="{ active: String(route.name).startsWith('workspace-label-template') }"
+            >
+              <el-icon><Postcard /></el-icon>{{ t('nav.labelTemplates') }}
+            </router-link>
+            <router-link
               :to="{ name: 'workspace-members', params: { id } }"
               :class="{ active: route.name === 'workspace-members' }"
             >
@@ -370,6 +404,7 @@ import { ElMessage } from 'element-plus'
 import {
   ArrowDown,
   ArrowLeft,
+  Camera,
   Check,
   Close,
   Box,
@@ -379,6 +414,7 @@ import {
   Monitor,
   Moon,
   Plus,
+  Postcard,
   PriceTag,
   Setting,
   Sunny,
@@ -394,6 +430,7 @@ import WorkspaceCreateDialog from '@/components/workspace/WorkspaceCreateDialog.
 import { appBase } from '@/api/client'
 import { useLayout } from '@/platform/layout'
 import { isAppBuild } from '@/platform/target'
+import { useWorkspaceScanner } from '@/composables/useWorkspaceScanner'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -410,6 +447,7 @@ const wsMenuVisible = ref(false)
 const createOpen = ref(false)
 const aboutOpen = ref(false)
 const isApp = isAppBuild
+const { scanning: scanningQr, scan: scanWorkspaceQr } = useWorkspaceScanner()
 
 const id = computed(() => String(route.params.id ?? ''))
 const currentWorkspaceId = computed(() => {
@@ -473,6 +511,10 @@ const pageTitle = computed(() => {
       return t('nav.tags')
     case 'workspace-containers':
       return t('nav.containers')
+    case 'workspace-label-templates':
+    case 'workspace-label-template-new':
+    case 'workspace-label-template-edit':
+      return t('nav.labelTemplates')
     case 'workspace-members':
       return t('nav.members')
     case 'workspace-settings':

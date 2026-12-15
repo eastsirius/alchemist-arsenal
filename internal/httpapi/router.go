@@ -77,6 +77,12 @@ func New(cfg config.Config, svc *service.Service, i18nSvc *bizI18n.Service, log 
 		authed.GET("/workspaces/:id/label-icons/:iconId", h.getLabelIcon)
 		authed.DELETE("/workspaces/:id/label-icons/:iconId", h.deleteLabelIcon)
 
+		authed.GET("/workspaces/:id/label-templates", h.listLabelTemplates)
+		authed.POST("/workspaces/:id/label-templates", h.createLabelTemplate)
+		authed.GET("/workspaces/:id/label-templates/:templateId", h.getLabelTemplate)
+		authed.PATCH("/workspaces/:id/label-templates/:templateId", h.updateLabelTemplate)
+		authed.DELETE("/workspaces/:id/label-templates/:templateId", h.deleteLabelTemplate)
+
 		authed.GET("/system/container-icons", h.builtinContainerIcons)
 
 		authed.GET("/workspaces/:id/container-types", h.listContainerTypes)

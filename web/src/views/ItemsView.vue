@@ -91,12 +91,7 @@
               </div>
               <div class="item-actions">
                 <el-button link size="small" @click="openItemDetail(item)">{{ t('item.detail') }}</el-button>
-                <el-button
-                  v-if="printer.supported && item.display_status !== 'deprecated'"
-                  link
-                  size="small"
-                  @click="openPrint(item)"
-                >
+                <el-button link size="small" @click="openPrint(item)">
                   {{ t('item.printLabel') }}
                 </el-button>
                 <template v-if="canManage">
@@ -283,10 +278,15 @@
         v-model="itemDetailVisible"
         :workspace-id="id"
         :item-id="detailItemId"
-        :can-print="printer.supported"
         @print="openPrint"
       />
-      <LabelPrintDialog v-model="printVisible" :item="printItem" />
+      <LabelPrintDialog
+        v-model="printVisible"
+        :workspace-id="id"
+        kind="item"
+        :target="printItem ? { kind: 'item', item: printItem } : null"
+        :can-manage-template="canManage"
+      />
       <ItemAttachDialog
         v-model="attachVisible"
         :workspace-id="id"
@@ -330,7 +330,6 @@ import { labelsApi } from '@/api/labels'
 import { itemClassPreviewUrl, itemsApi } from '@/api/items'
 import { errorMessage } from '@/api/client'
 import { useWorkspaceStore } from '@/stores/workspace'
-import { usePrinterStore } from '@/stores/printer'
 import { toContainerOptions } from '@/components/items/containerOptions'
 import AuthedImage from '@/components/base/AuthedImage.vue'
 import EmptyState from '@/components/base/EmptyState.vue'
@@ -352,7 +351,6 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const workspaces = useWorkspaceStore()
-const printer = usePrinterStore()
 
 const id = ref(Number(route.params.id))
 const workspace = ref<Workspace | null>(null)
@@ -706,9 +704,18 @@ async function reloadAll() {
   await Promise.all([loadContainers(), loadLabelGroups(), loadClassOptions(), loadItems(), loadClasses()])
 }
 
+function applyRouteItemQuery() {
+  const raw = route.query.item
+  const itemId = Number(Array.isArray(raw) ? raw[0] : raw)
+  if (Number.isFinite(itemId) && itemId > 0) {
+    detailItemId.value = itemId
+    itemDetailVisible.value = true
+  }
+}
+
 onMounted(async () => {
   await reloadAll()
-  await printer.ensureReady()
+  applyRouteItemQuery()
 })
 
 watch(

@@ -1,8 +1,6 @@
 import { defineStore } from 'pinia'
 import native from '@native'
-import type { Item } from '@/api/types'
 import type { PrinterConnectionState, PrinterScanResult } from '@/platform/native/types'
-import { renderItemLabel } from '@/platform/printer/label'
 
 const PRINTER_KEY = 'arsenal.printer.deli'
 
@@ -315,8 +313,8 @@ export const usePrinterStore = defineStore('printer', {
       }
     },
 
-    async printItemLabel(
-      item: Item,
+    async printLabel(
+      bitmapBase64: string,
       options: { density: number; copies: number },
     ): Promise<void> {
       if (this.printing) {
@@ -340,9 +338,8 @@ export const usePrinterStore = defineStore('printer', {
           }
           await this.connect(this.savedPrinter.address, this.savedPrinter.name)
         }
-        const label = renderItemLabel(item)
         await native.printerPrint({
-          bitmapBase64: label.bitmapBase64,
+          bitmapBase64,
           density: options.density,
           copies: options.copies,
         })

@@ -179,7 +179,7 @@ func (s *Service) CreateWorkspace(ctx context.Context, user *model.User, name, d
 	return &view, nil
 }
 
-// createWorkspaceWithDefaults 创建工作空间并写入内置货柜类型。
+// createWorkspaceWithDefaults 创建工作空间并写入内置货柜类型、默认标签模版。
 func (s *Service) createWorkspaceWithDefaults(ctx context.Context, ws *model.Workspace) error {
 	defaults := containericon.DefaultTypes()
 	types := make([]model.ContainerType, 0, len(defaults))
@@ -192,7 +192,7 @@ func (s *Service) createWorkspaceWithDefaults(ctx context.Context, ws *model.Wor
 			SortOrder:   def.SortOrder,
 		})
 	}
-	return s.store.CreateWorkspaceWithTypes(ctx, ws, types)
+	return s.store.CreateWorkspaceWithDefaults(ctx, ws, types, DefaultLabelTemplates())
 }
 
 // UpdateWorkspace 修改军火库属性（仅所有者及以上）。

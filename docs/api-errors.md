@@ -131,6 +131,10 @@ APP Bearer 认证复用 `INVALID_CREDENTIALS`、`UNAUTHORIZED` 与 `RATE_LIMITED
 | 400 | `ITEM_DETAIL_TOO_LONG` | Markdown 详情超长 |
 | 400 | `ITEM_REMARK_TOO_LONG` | 备注超长 |
 | 400 | `ITEM_TAG_INVALID` | 标签无效或不属于当前工作空间 |
+| 404 | `LABEL_TEMPLATE_NOT_FOUND` | 标签模版不存在 |
+| 409 | `LABEL_TEMPLATE_NAME_EXISTS` | 同类型标签模版名称已存在 |
+| 400 | `LABEL_TEMPLATE_NAME_TOO_LONG` | 模版名称超过 64 个字符 |
+| 400 | `LABEL_TEMPLATE_INVALID` | 标签模版类型、规格、方向或元素内容无效 |
 
 ## HTTP 状态码约定
 

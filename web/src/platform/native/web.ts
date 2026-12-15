@@ -108,6 +108,9 @@ export const native: NativeBridge = {
     }
   },
 
+  async scanQr() {
+    throw new Error('UNSUPPORTED')
+  },
   async printerAvailability() {
     return { supported: false, enabled: false, permissionGranted: false }
   },

@@ -224,8 +224,13 @@ func (s *Store) DeleteContainerIconIfUnreferenced(ctx context.Context, workspace
 
 // ---------- 工作空间初始化 ----------
 
-// CreateWorkspaceWithTypes 在同一事务内创建工作空间并写入内置货柜类型。
-func (s *Store) CreateWorkspaceWithTypes(ctx context.Context, ws *model.Workspace, types []model.ContainerType) error {
+// CreateWorkspaceWithDefaults 在同一事务内创建工作空间、内置货柜类型和默认标签模版。
+func (s *Store) CreateWorkspaceWithDefaults(
+	ctx context.Context,
+	ws *model.Workspace,
+	types []model.ContainerType,
+	templates []model.LabelTemplate,
+) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(ws).Error; err != nil {
 			return err
@@ -233,6 +238,12 @@ func (s *Store) CreateWorkspaceWithTypes(ctx context.Context, ws *model.Workspac
 		for i := range types {
 			types[i].WorkspaceID = ws.ID
 			if err := tx.Create(&types[i]).Error; err != nil {
+				return err
+			}
+		}
+		for i := range templates {
+			templates[i].WorkspaceID = ws.ID
+			if err := tx.Create(&templates[i]).Error; err != nil {
 				return err
 			}
 		}

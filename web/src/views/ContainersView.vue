@@ -34,6 +34,7 @@
               @edit="openEditContainer"
               @move="openMoveContainer"
               @remove="removeContainer"
+              @print="openContainerPrint"
             />
           </section>
         </el-tab-pane>
@@ -89,6 +90,18 @@
         :nodes="nodes"
         @moved="onContainerMoved"
       />
+      <ContainerDetailDialog
+        v-model="detailVisible"
+        :target="detailTarget"
+        :children-count="detailChildrenCount"
+      />
+      <LabelPrintDialog
+        v-model="printVisible"
+        :workspace-id="id"
+        kind="container"
+        :target="printTarget"
+        :can-manage-template="canManage"
+      />
     </template>
   </div>
 </template>
@@ -108,7 +121,11 @@ import ContainerTree from '@/components/containers/ContainerTree.vue'
 import ContainerTypeDialog from '@/components/containers/ContainerTypeDialog.vue'
 import ContainerEditDialog from '@/components/containers/ContainerEditDialog.vue'
 import ContainerMoveDialog from '@/components/containers/ContainerMoveDialog.vue'
+import ContainerDetailDialog from '@/components/containers/ContainerDetailDialog.vue'
+import LabelPrintDialog from '@/components/printer/LabelPrintDialog.vue'
 import EmptyState from '@/components/base/EmptyState.vue'
+import type { ContainerLabelTarget, LabelTarget } from '@/platform/printer/label-template'
+import { findContainerEntry, toContainerLabelTarget } from '@/components/containers/containerTarget'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -134,6 +151,11 @@ const editingContainer = ref<Container | null>(null)
 const presetParentId = ref(0)
 const moveDialogVisible = ref(false)
 const movingContainer = ref<Container | null>(null)
+const printVisible = ref(false)
+const printTarget = ref<LabelTarget | null>(null)
+const detailVisible = ref(false)
+const detailTarget = ref<ContainerLabelTarget | null>(null)
+const detailChildrenCount = ref(0)
 
 const canManage = computed(() => workspace.value?.can_manage_data === true)
 
@@ -234,6 +256,28 @@ function openMoveContainer(container: Container) {
   moveDialogVisible.value = true
 }
 
+function openContainerPrint(container: Container) {
+  printTarget.value = {
+    kind: 'container',
+    container: toContainerLabelTarget(container, nodes.value),
+  }
+  printVisible.value = true
+}
+
+function applyRouteContainerQuery() {
+  const raw = route.query.container
+  const containerId = Number(Array.isArray(raw) ? raw[0] : raw)
+  if (!Number.isFinite(containerId) || containerId <= 0) return
+  const entry = findContainerEntry(nodes.value, containerId)
+  if (!entry) {
+    ElMessage.warning(t('scanner.containerNotFound'))
+    return
+  }
+  detailTarget.value = toContainerLabelTarget(entry.container, nodes.value)
+  detailChildrenCount.value = entry.container.children?.length ?? 0
+  detailVisible.value = true
+}
+
 function descendantCount(container: Container): number {
   let count = 0
   const walk = (list: Container[]) => {
@@ -276,7 +320,10 @@ async function onContainerMoved() {
   treeKey.value++
 }
 
-onMounted(reloadAll)
+onMounted(async () => {
+  await reloadAll()
+  applyRouteContainerQuery()
+})
 
 watch(
   () => route.params.id,

@@ -4,4 +4,6 @@
     <string name="title_activity_main">炼金术士的军火库</string>
     <string name="package_name">com.eastsirius.arsenal</string>
     <string name="custom_url_scheme">com.eastsirius.arsenal</string>
+    <string name="qr_scanner_hint">将标签二维码放入框内</string>
+    <string name="qr_scanner_close">关闭</string>
 </resources>
