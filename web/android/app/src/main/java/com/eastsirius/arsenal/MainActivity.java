@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(FnOSBrowserPlugin.class);
         registerPlugin(SystemBarsPlugin.class);
         registerPlugin(AppUpdaterPlugin.class);
+        registerPlugin(DeliPrinterPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

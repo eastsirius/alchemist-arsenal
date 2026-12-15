@@ -27,6 +27,59 @@ export interface ApkInstallResult {
   size: number
 }
 
+export interface PrinterAvailability {
+  supported: boolean
+  enabled: boolean
+  permissionGranted: boolean
+}
+
+export interface PrinterScanResult {
+  name: string
+  address: string
+  rssi: number
+}
+
+export interface PrinterConnectionState {
+  state: 'disconnected' | 'connecting' | 'connected' | 'error'
+  address: string | null
+  name: string | null
+  message?: string
+}
+
+export interface PrinterStatusInfo {
+  source: 'status' | 'event'
+  hex: string
+}
+
+export interface PrinterStatusResponse {
+  connected: boolean
+  connecting: boolean
+  printing: boolean
+  address: string | null
+  name: string | null
+}
+
+export interface PrinterPrintOptions {
+  bitmapBase64: string
+  density: number
+  copies: number
+}
+
+export interface PrinterPrintResult {
+  copies: number
+}
+
+export interface PrinterPrintProgress {
+  copy: number
+  copies: number
+  state: 'printing' | 'done'
+}
+
+export interface PrinterScanFinished {
+  reason: string
+  errorCode?: number
+}
+
 export interface NativeBridge {
   readonly isApp: boolean
 
@@ -57,4 +110,18 @@ export interface NativeBridge {
   onApkDownloadProgress(callback: (percent: number) => void): Promise<() => void>
 
   probe(url: string, timeoutMs: number): Promise<NativeProbeResult>
+
+  printerAvailability(): Promise<PrinterAvailability>
+  printerRequestPermissions(): Promise<{ granted: boolean }>
+  printerStartScan(options?: { timeoutMs?: number }): Promise<void>
+  printerStopScan(): Promise<void>
+  printerConnect(address: string): Promise<{ address: string; name: string }>
+  printerDisconnect(): Promise<void>
+  printerStatus(): Promise<PrinterStatusResponse>
+  printerPrint(options: PrinterPrintOptions): Promise<PrinterPrintResult>
+  printerOnScanResult(callback: (device: PrinterScanResult) => void): Promise<() => void>
+  printerOnScanFinished(callback: (data: PrinterScanFinished) => void): Promise<() => void>
+  printerOnConnectionState(callback: (state: PrinterConnectionState) => void): Promise<() => void>
+  printerOnPrinterStatus(callback: (status: PrinterStatusInfo) => void): Promise<() => void>
+  printerOnPrintProgress(callback: (progress: PrinterPrintProgress) => void): Promise<() => void>
 }

@@ -106,6 +106,42 @@ export const native: NativeBridge = {
       window.clearTimeout(timer)
     }
   },
+
+  async printerAvailability() {
+    return { supported: false, enabled: false, permissionGranted: false }
+  },
+  async printerRequestPermissions() {
+    return { granted: false }
+  },
+  async printerStartScan() {
+    throw new Error('蓝牙标签打印机仅在 Android APP 中可用')
+  },
+  async printerStopScan() {},
+  async printerConnect() {
+    throw new Error('蓝牙标签打印机仅在 Android APP 中可用')
+  },
+  async printerDisconnect() {},
+  async printerStatus() {
+    return { connected: false, connecting: false, printing: false, address: null, name: null }
+  },
+  async printerPrint() {
+    throw new Error('蓝牙标签打印机仅在 Android APP 中可用')
+  },
+  async printerOnScanResult() {
+    return () => {}
+  },
+  async printerOnScanFinished() {
+    return () => {}
+  },
+  async printerOnConnectionState() {
+    return () => {}
+  },
+  async printerOnPrinterStatus() {
+    return () => {}
+  },
+  async printerOnPrintProgress() {
+    return () => {}
+  },
 }
 
 export default native

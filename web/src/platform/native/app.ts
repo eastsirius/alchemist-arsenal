@@ -11,6 +11,15 @@ import type {
   FnOSBrowserOptions,
   NativeBridge,
   NativeProbeResult,
+  PrinterAvailability,
+  PrinterConnectionState,
+  PrinterPrintOptions,
+  PrinterPrintProgress,
+  PrinterPrintResult,
+  PrinterScanFinished,
+  PrinterScanResult,
+  PrinterStatusInfo,
+  PrinterStatusResponse,
 } from './types'
 
 interface FnOSBrowserPlugin {
@@ -47,6 +56,33 @@ interface AppUpdaterPlugin {
 }
 
 const AppUpdater = registerPlugin<AppUpdaterPlugin>('AppUpdater')
+
+interface DeliPrinterPlugin {
+  availability(): Promise<PrinterAvailability>
+  requestPermissions(): Promise<{ granted: boolean }>
+  startScan(options: { timeoutMs?: number }): Promise<void>
+  stopScan(): Promise<void>
+  connect(options: { address: string }): Promise<{ address: string; name: string }>
+  disconnect(): Promise<void>
+  status(): Promise<PrinterStatusResponse>
+  printLabel(options: PrinterPrintOptions): Promise<{ copies: number }>
+  addListener(
+    eventName: string,
+    listener: (data: unknown) => void,
+  ): Promise<PluginListenerHandle>
+}
+
+const DeliPrinter = registerPlugin<DeliPrinterPlugin>('DeliPrinter')
+
+async function subscribePrinter<T>(
+  eventName: string,
+  callback: (data: T) => void,
+): Promise<() => void> {
+  const handle = await DeliPrinter.addListener(eventName, (data) => callback(data as T))
+  return () => {
+    void handle.remove()
+  }
+}
 
 function bodyText(data: unknown): string {
   if (typeof data === 'string') return data
@@ -193,6 +229,62 @@ export const native: NativeBridge = {
       body: bodyText(response.data),
       headers,
     }
+  },
+
+  async printerAvailability(): Promise<PrinterAvailability> {
+    try {
+      return await DeliPrinter.availability()
+    } catch {
+      return { supported: false, enabled: false, permissionGranted: false }
+    }
+  },
+  async printerRequestPermissions() {
+    try {
+      return await DeliPrinter.requestPermissions()
+    } catch {
+      return { granted: false }
+    }
+  },
+  async printerStartScan(options) {
+    await DeliPrinter.startScan({ timeoutMs: options?.timeoutMs ?? 10000 })
+  },
+  async printerStopScan() {
+    await DeliPrinter.stopScan()
+  },
+  async printerConnect(address) {
+    return await DeliPrinter.connect({ address })
+  },
+  async printerDisconnect() {
+    await DeliPrinter.disconnect()
+  },
+  async printerStatus(): Promise<PrinterStatusResponse> {
+    try {
+      return await DeliPrinter.status()
+    } catch {
+      return { connected: false, connecting: false, printing: false, address: null, name: null }
+    }
+  },
+  async printerPrint(options): Promise<PrinterPrintResult> {
+    return await DeliPrinter.printLabel({
+      bitmapBase64: options.bitmapBase64,
+      density: options.density,
+      copies: options.copies,
+    })
+  },
+  async printerOnScanResult(callback: (device: PrinterScanResult) => void) {
+    return subscribePrinter('scanResult', callback)
+  },
+  async printerOnScanFinished(callback: (data: PrinterScanFinished) => void) {
+    return subscribePrinter('scanFinished', callback)
+  },
+  async printerOnConnectionState(callback: (state: PrinterConnectionState) => void) {
+    return subscribePrinter('connectionState', callback)
+  },
+  async printerOnPrinterStatus(callback: (status: PrinterStatusInfo) => void) {
+    return subscribePrinter('printerStatus', callback)
+  },
+  async printerOnPrintProgress(callback: (progress: PrinterPrintProgress) => void) {
+    return subscribePrinter('printProgress', callback)
   },
 }
 

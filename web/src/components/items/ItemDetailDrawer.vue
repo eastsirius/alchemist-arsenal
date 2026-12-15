@@ -19,6 +19,15 @@
           <span v-if="item.display_status === 'attached'" class="attach-note">
             {{ t('item.attachedNote') }}
           </span>
+          <el-button
+            v-if="canPrint && item.display_status !== 'deprecated'"
+            size="small"
+            type="primary"
+            plain
+            @click="$emit('print', item)"
+          >
+            {{ t('item.printLabel') }}
+          </el-button>
         </div>
       </div>
 
@@ -56,14 +65,19 @@ import { errorMessage } from '@/api/client'
 import ItemStatusTag from './ItemStatusTag.vue'
 import ItemLogTimeline from './ItemLogTimeline.vue'
 
-const props = defineProps<{
-  modelValue: boolean
-  workspaceId: number
-  itemId: number | null
-}>()
+const props = withDefaults(
+  defineProps<{
+    modelValue: boolean
+    workspaceId: number
+    itemId: number | null
+    canPrint?: boolean
+  }>(),
+  { canPrint: false },
+)
 
 defineEmits<{
   (e: 'update:modelValue', value: boolean): void
+  (e: 'print', item: Item): void
 }>()
 
 const { t } = useI18n()

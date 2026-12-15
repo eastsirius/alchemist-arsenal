@@ -157,6 +157,27 @@ python scripts/gen-app-icons.py
 
 脚本会生成各密度启动器图标、单色图标、启动图并更新 `web/resources` 下的深色变体与启动图母版。
 
+### 2.8 蓝牙标签打印机（得力 Q1A）
+
+Android APP（标准部署模式）支持连接得力 Q1A 蓝牙标签打印机，直接打印物品标签。
+
+- **支持范围**：仅 Android APP 标准部署模式；飞牛部署内嵌 WebView 暂不支持。
+- **标签规格**：15×30mm 间隙标签纸，203 DPI，打印头宽度 96 点（12 字节/行），走纸 240 行，位图总量 2880 字节。
+- **标签内容**：二维码（内容为物品 UID）、物品类名、备注、容器路径、UID 后 8 位；渲染为 1-bit 黑白光栅后在本地经 BLE 发送。
+- **入口**：
+  - 物品列表卡片与物品详情抽屉中的「打印标签」按钮。
+  - 系统设置中的「标签打印机」卡片：扫描、连接、断开、忘记已保存打印机。
+  - 打印弹窗提供标签预览、打印浓度（浅/标准/深）与份数（1–5）。
+- **权限**：
+  - Android 12+：`BLUETOOTH_SCAN`（`neverForLocation`）、`BLUETOOTH_CONNECT`。
+  - Android 11 及以下：`BLUETOOTH`、`BLUETOOTH_ADMIN`、`ACCESS_FINE_LOCATION`。
+- **原生实现**：
+  - `DeliPrinterPlugin.java`：BLE 扫描（过滤名称含 `Q1A`/`Q1`/`DELI`/`SS_` 的设备）、连接、MTU 协商、通知订阅、打印队列与事件通知。
+  - `DeliProtocol.java`：纯 Java 协议编码器（控制指令、ESC/POS `GS v 0` 光栅帧、连续流打包、200 字节分片），附 JUnit 单元测试。
+  - BLE 数据通过 `ff02` 特征以 Write Without Response 发送，200 字节分片间隔 12ms；光栅与走纸指令 `1D 0C` 作为连续流发送。
+- **协议来源**：基于公开逆向资料 [cuicui-V5/deli-q1a-printer](https://github.com/cuicui-V5/deli-q1a-printer)（MIT），非官方 SDK；不同固件可能存在差异，需以真机测试为准。
+- **依赖**：前端新增 `qrcode-generator` 用于本地二维码生成。
+
 ## 三、安全说明
 
 - APP 令牌只存安全存储，不写入日志与 URL。
@@ -181,4 +202,9 @@ python scripts/gen-app-icons.py
 - [ ] 系统设置可检查最新版本并展示更新记录
 - [ ] 存在新版本时可下载 APK 并调起系统安装器
 - [ ] 未授权“安装未知应用”时能跳转系统设置
+- [ ] 蓝牙权限申请流程在 Android 12+ 与 Android 11 及以下均正常
+- [ ] 系统设置可扫描、连接、断开、忘记得力 Q1A 打印机
+- [ ] 物品列表与详情可打开打印弹窗并显示 96×240 标签预览
+- [ ] 真实 Q1A 设备可打印单张与多份标签，二维码内容为物品 UID
+- [ ] 打印浓度切换、连接断开提示与打印失败提示正常
 - [ ] 浅色/深色、手机安全区与底部标签栏显示正常

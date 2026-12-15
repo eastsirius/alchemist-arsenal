@@ -95,6 +95,8 @@
       </div>
     </div>
 
+    <PrinterSettingsCard v-if="isAppBuild && app.mode === 'standalone'" />
+
     <div v-if="auth.canToggleSuperAdmin" class="section-card">
       <h3 class="section-title">{{ t('system.superAdminMode') }}</h3>
       <p class="section-hint">{{ t('system.superAdminHint') }}</p>
@@ -180,6 +182,7 @@ import { useI18n } from 'vue-i18n'
 import api, { errorMessage } from '@/api/client'
 import type { User } from '@/api/types'
 import MarkdownView from '@/components/markdown/MarkdownView.vue'
+import PrinterSettingsCard from '@/components/printer/PrinterSettingsCard.vue'
 import { useAppStore } from '@/stores/app'
 import { useLayout } from '@/platform/layout'
 import { isAppBuild } from '@/platform/target'
