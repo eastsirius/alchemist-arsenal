@@ -133,9 +133,29 @@ FN Connect 说明：
 
 版本号规则：
 
-- 发布标签与 APP `versionName` 使用完整版本，如 `0.2.0-2`。
-- `versionCode = major*1000000 + minor*10000 + patch*100 + 修订号`，例如 `0.2.0-2 → 20001`，确保同基线版本的升级可被 Android 接受。
-- 更新检查按 `x.y.z[-r]` 比较；`0.2.0-2` 高于 `0.2.0` 与 `0.2.0-0`。
+- 发布标签与 APP `versionName` 使用完整版本，如 `0.2.0-3`。
+- `versionCode = major*1000000 + minor*10000 + patch*100 + 修订号`，例如 `0.2.0-3 → 20003`，确保同基线版本的升级可被 Android 接受。
+- 更新检查按 `x.y.z[-r]` 比较；`0.2.0-3` 高于 `0.2.0` 与 `0.2.0-0`。
+
+### 2.7 图标与启动页
+
+Android 启动器图标与启动页资源如下：
+
+- 图标母版（`web/resources/`）：`icon.png`（圆角方形完整图标）、`icon-background.png`（自适应背景层）、`icon-foreground.png`（自适应前景层），均为 1024×1024 RGBA
+- Android 各密度图标（`web/android/app/src/main/res/mipmap-*/`）：
+  - `ic_launcher.png`、`ic_launcher_round.png`：传统与圆形图标
+  - `ic_launcher_background.png`、`ic_launcher_foreground.png`、`ic_launcher_monochrome.png`：Android 8+ 自适应图层与 Android 13+ 单色主题图标
+- `mipmap-anydpi-v26/` 与 `mipmap-anydpi-v33/`：自适应图标声明，v33 额外声明 `monochrome`
+- `drawable*/splash.png`：各方向与明暗主题启动图
+
+`npx cap sync android` 不会根据 `web/resources` 重建启动器图标。修改图标母版后执行：
+
+```bash
+pip install pillow
+python scripts/gen-app-icons.py
+```
+
+脚本会生成各密度启动器图标、单色图标、启动图并更新 `web/resources` 下的深色变体与启动图母版。
 
 ## 三、安全说明
 

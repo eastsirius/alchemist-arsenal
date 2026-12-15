@@ -11,7 +11,7 @@
         </span>
         <span>
           <b>{{ t('app.title') }}</b>
-          <span>v{{ app.version || '0.2.0-2' }}</span>
+          <span>v{{ app.version || '0.2.0-3' }}</span>
         </span>
       </router-link>
 
@@ -217,7 +217,7 @@
           </span>
           <span>
             <b>{{ t('app.title') }}</b>
-            <span>v{{ app.version || '0.2.0-2' }}</span>
+            <span>v{{ app.version || '0.2.0-3' }}</span>
           </span>
           </div>
           <button class="icon-btn drawer-close" type="button" :aria-label="t('common.close')" @click="drawerOpen = false">
@@ -331,7 +331,7 @@
       </span>
       <div>
         <b>{{ t('app.title') }}</b>
-        <span>v{{ app.version || '0.2.0-2' }}</span>
+        <span>v{{ app.version || '0.2.0-3' }}</span>
       </div>
     </div>
     <p class="about-desc">{{ t('about.description') }}</p>

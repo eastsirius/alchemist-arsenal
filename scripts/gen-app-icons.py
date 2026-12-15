@@ -1,160 +1,170 @@
 #!/usr/bin/env python3
-"""生成 APP 图标与启动图（纯标准库 PNG 写入）。"""
+"""根据图标母版生成 Android 启动器图标与启动图。
 
-import os
-import struct
+母版文件（1024x1024 RGBA，位于 web/resources/）：
+  - icon.png             圆角方形完整图标
+  - icon-background.png  自适应图标背景层（铺满画布）
+  - icon-foreground.png  自适应图标前景层（透明底，图案位于安全区）
+
+生成内容：
+  - web/resources/ 下的深色变体与启动图母版
+  - web/android/app/src/main/res/mipmap-*/ic_launcher*.png
+  - web/android/app/src/main/res/drawable*/splash.png
+
+依赖 Pillow：pip install pillow
+"""
+
+from pathlib import Path
 import sys
-import zlib
 
-BRASS = (143, 106, 44, 255)
-CREAM = (255, 248, 231, 255)
-CANVAS = (246, 241, 231, 255)
-DARK = (18, 16, 9, 255)
-DARK_SURFACE = (27, 23, 16, 255)
+try:
+    from PIL import Image, ImageDraw, ImageFilter
+except ImportError:
+    print("需要 Pillow：pip install pillow", file=sys.stderr)
+    sys.exit(1)
+
+ROOT = Path(__file__).resolve().parent.parent
+RESOURCES = ROOT / "web" / "resources"
+ANDROID_RES = ROOT / "web" / "android" / "app" / "src" / "main" / "res"
+
+MASTER_SIZE = (1024, 1024)
+SPLASH_SIZE = 2732
+TILE_RATIO = 0.26
+DENSITIES = {
+    "ldpi": 0.75,
+    "mdpi": 1.0,
+    "hdpi": 1.5,
+    "xhdpi": 2.0,
+    "xxhdpi": 3.0,
+    "xxxhdpi": 4.0,
+}
+LEGACY_DP = 48
+ADAPTIVE_DP = 108
+RESAMPLE = getattr(Image, "Resampling", Image)
 
 
-def write_png(path: str, size: int, pixel) -> None:
-    rows = []
-    for y in range(size):
-        row = bytearray([0])
-        for x in range(size):
-            row.extend(pixel(x, y, size))
-        rows.append(bytes(row))
-    raw = b"".join(rows)
+def load_master(name: str) -> Image.Image:
+    path = RESOURCES / name
+    if not path.exists():
+        print(f"缺少图标母版: {path}", file=sys.stderr)
+        sys.exit(1)
+    image = Image.open(path).convert("RGBA")
+    if image.size != MASTER_SIZE:
+        print(f"图标母版尺寸应为 {MASTER_SIZE}: {path} ({image.size})", file=sys.stderr)
+        sys.exit(1)
+    return image
 
-    def chunk(tag: bytes, data: bytes) -> bytes:
-        return (
-            struct.pack(">I", len(data))
-            + tag
-            + data
-            + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
-        )
 
-    ihdr = struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)
-    data = (
-        b"\x89PNG\r\n\x1a\n"
-        + chunk(b"IHDR", ihdr)
-        + chunk(b"IDAT", zlib.compress(raw, 9))
-        + chunk(b"IEND", b"")
+def save_png(image: Image.Image, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    image.save(path, format="PNG", optimize=True)
+
+
+def radial_background(size: int, inner: tuple[int, int, int], outer: tuple[int, int, int]) -> Image.Image:
+    small = Image.new("RGB", (64, 64))
+    center = 31.5
+    for y in range(64):
+        for x in range(64):
+            distance = min(((x - center) ** 2 + (y - center) ** 2) ** 0.5 / center, 1.0)
+            t = distance * distance * (3 - 2 * distance)
+            color = tuple(round(inner[i] + (outer[i] - inner[i]) * t) for i in range(3))
+            small.putpixel((x, y), color)
+    return small.resize((size, size), RESAMPLE.BICUBIC).convert("RGBA")
+
+
+def make_splash(icon: Image.Image, inner: tuple[int, int, int], outer: tuple[int, int, int]) -> Image.Image:
+    canvas = radial_background(SPLASH_SIZE, inner, outer)
+    tile_size = round(SPLASH_SIZE * TILE_RATIO)
+    tile = icon.resize((tile_size, tile_size), RESAMPLE.LANCZOS)
+    left = (SPLASH_SIZE - tile_size) // 2
+    top = (SPLASH_SIZE - tile_size) // 2
+
+    shadow_alpha = tile.getchannel("A").point(lambda value: int(value * 0.30))
+    shadow = Image.new("RGBA", tile.size, (0, 0, 0, 0))
+    shadow.putalpha(shadow_alpha)
+    shadow = shadow.filter(ImageFilter.GaussianBlur(radius=SPLASH_SIZE * 0.012))
+    shadow_layer = Image.new("RGBA", (SPLASH_SIZE, SPLASH_SIZE), (0, 0, 0, 0))
+    shadow_layer.alpha_composite(shadow, (left, top + round(SPLASH_SIZE * 0.012)))
+    canvas = Image.alpha_composite(canvas, shadow_layer)
+    canvas.alpha_composite(tile, (left, top))
+    return canvas
+
+
+def resize_cover(image: Image.Image, width: int, height: int) -> Image.Image:
+    scale = max(width / image.width, height / image.height)
+    resized = image.resize(
+        (max(width, round(image.width * scale)), max(height, round(image.height * scale))),
+        RESAMPLE.LANCZOS,
     )
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "wb") as fh:
-        fh.write(data)
-    print(f"生成 {path} ({size}x{size})")
+    left = (resized.width - width) // 2
+    top = (resized.height - height) // 2
+    return resized.crop((left, top, left + width, top + height))
 
 
-def rounded_background(size: int, color, radius_ratio: float):
-    cx = cy = (size - 1) / 2
-    half = size / 2
-    radius = size * radius_ratio
-
-    def inside(x: float, y: float) -> bool:
-        dx = max(abs(x - cx) - (half - radius), 0)
-        dy = max(abs(y - cy) - (half - radius), 0)
-        return dx * dx + dy * dy <= radius * radius
-
-    return inside
+def make_round_icon(tile: Image.Image) -> Image.Image:
+    size = tile.width
+    mask = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, size - 1, size - 1), fill=255)
+    result = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    result.paste(tile, (0, 0), mask)
+    return result
 
 
-def icon_pixel(x: int, y: int, size: int):
-    center = (size - 1) / 2
-    rx = size * 0.235
-    ry = size * 0.355
-    dx = abs(x - center) / rx
-    dy = abs(y - center) / ry
-    if dx + dy <= 1:
-        # 菱形内部，挖出中心圆
-        r = (x - center) ** 2 + (y - center) ** 2
-        if r <= (size * 0.052) ** 2:
-            return BRASS
-        return CREAM
-    inside = rounded_background(size, BRASS, 0.22)
-    if inside(x, y):
-        return BRASS
-    return (0, 0, 0, 0)
+def generate_android_icons(icon: Image.Image, background: Image.Image, foreground: Image.Image) -> int:
+    count = 0
+    for density, scale in DENSITIES.items():
+        mipmap_dir = ANDROID_RES / f"mipmap-{density}"
+        legacy_size = round(LEGACY_DP * scale)
+        adaptive_size = round(ADAPTIVE_DP * scale)
+
+        tile = icon.resize((legacy_size, legacy_size), RESAMPLE.LANCZOS)
+        save_png(tile, mipmap_dir / "ic_launcher.png")
+        save_png(make_round_icon(tile), mipmap_dir / "ic_launcher_round.png")
+
+        save_png(
+            background.resize((adaptive_size, adaptive_size), RESAMPLE.LANCZOS),
+            mipmap_dir / "ic_launcher_background.png",
+        )
+        fg = foreground.resize((adaptive_size, adaptive_size), RESAMPLE.LANCZOS)
+        save_png(fg, mipmap_dir / "ic_launcher_foreground.png")
+
+        mono = Image.new("RGBA", fg.size, (255, 255, 255, 0))
+        mono.putalpha(fg.getchannel("A"))
+        save_png(mono, mipmap_dir / "ic_launcher_monochrome.png")
+        count += 5
+    return count
 
 
-def icon_dark_pixel(x: int, y: int, size: int):
-    center = (size - 1) / 2
-    rx = size * 0.235
-    ry = size * 0.355
-    dx = abs(x - center) / rx
-    dy = abs(y - center) / ry
-    if dx + dy <= 1:
-        r = (x - center) ** 2 + (y - center) ** 2
-        if r <= (size * 0.052) ** 2:
-            return DARK_SURFACE
-        return BRASS
-    inside = rounded_background(size, DARK_SURFACE, 0.22)
-    if inside(x, y):
-        return DARK_SURFACE
-    return (0, 0, 0, 0)
-
-
-def icon_background_pixel(x: int, y: int, size: int):
-    return BRASS
-
-
-def icon_foreground_pixel(x: int, y: int, size: int):
-    center = (size - 1) / 2
-    rx = size * 0.235
-    ry = size * 0.355
-    if abs(x - center) / rx + abs(y - center) / ry <= 1:
-        r = (x - center) ** 2 + (y - center) ** 2
-        if r <= (size * 0.052) ** 2:
-            return (0, 0, 0, 0)
-        return CREAM
-    return (0, 0, 0, 0)
-
-
-def icon_background_dark_pixel(x: int, y: int, size: int):
-    return DARK_SURFACE
-
-
-def icon_foreground_dark_pixel(x: int, y: int, size: int):
-    center = (size - 1) / 2
-    rx = size * 0.235
-    ry = size * 0.355
-    if abs(x - center) / rx + abs(y - center) / ry <= 1:
-        r = (x - center) ** 2 + (y - center) ** 2
-        if r <= (size * 0.052) ** 2:
-            return (0, 0, 0, 0)
-        return BRASS
-    return (0, 0, 0, 0)
-
-
-def splash_pixel(background):
-    def pixel(x: int, y: int, size: int):
-        center = size / 2
-        half = size * 0.16
-        radius = half * 2 * 0.22
-        bx = max(abs(x - center) - (half - radius), 0)
-        by = max(abs(y - center) - (half - radius), 0)
-        if bx * bx + by * by > radius * radius:
-            return background
-        rx = half * 0.42
-        ry = half * 0.62
-        if abs(x - center) / rx + abs(y - center) / ry <= 1:
-            r = (x - center) ** 2 + (y - center) ** 2
-            if r <= (half * 0.1) ** 2:
-                return BRASS
-            return CREAM
-        return BRASS
-
-    return pixel
+def generate_android_splashes(light: Image.Image, dark: Image.Image) -> int:
+    count = 0
+    for path in sorted(ANDROID_RES.glob("drawable*/splash.png")):
+        with Image.open(path) as current:
+            width, height = current.size
+        source = dark if "night" in path.parent.name else light
+        save_png(resize_cover(source, width, height), path)
+        count += 1
+    return count
 
 
 def main() -> None:
-    root = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "web", "resources")
-    root = os.path.abspath(root)
-    write_png(os.path.join(root, "icon.png"), 1024, icon_pixel)
-    write_png(os.path.join(root, "icon-dark.png"), 1024, icon_dark_pixel)
-    write_png(os.path.join(root, "icon-background.png"), 1024, icon_background_pixel)
-    write_png(os.path.join(root, "icon-foreground.png"), 1024, icon_foreground_pixel)
-    write_png(os.path.join(root, "icon-background-dark.png"), 1024, icon_background_dark_pixel)
-    write_png(os.path.join(root, "icon-foreground-dark.png"), 1024, icon_foreground_dark_pixel)
-    write_png(os.path.join(root, "splash.png"), 2732, splash_pixel(CANVAS))
-    write_png(os.path.join(root, "splash-dark.png"), 2732, splash_pixel(DARK))
+    icon = load_master("icon.png")
+    background = load_master("icon-background.png")
+    foreground = load_master("icon-foreground.png")
+
+    # 新图标本身为深色底，浅色与深色主题使用同一图案。
+    save_png(icon, RESOURCES / "icon-dark.png")
+    save_png(background, RESOURCES / "icon-background-dark.png")
+    save_png(foreground, RESOURCES / "icon-foreground-dark.png")
+
+    light_splash = make_splash(icon, (255, 249, 235), (243, 235, 221))
+    dark_splash = make_splash(icon, (38, 30, 19), (12, 11, 7))
+    save_png(light_splash, RESOURCES / "splash.png")
+    save_png(dark_splash, RESOURCES / "splash-dark.png")
+
+    icon_count = generate_android_icons(icon, background, foreground)
+    splash_count = generate_android_splashes(light_splash, dark_splash)
+    print(f"已生成 Android 图标资源 {icon_count} 个，启动图 {splash_count} 个")
+    print("已更新 web/resources 下的深色变体与启动图母版")
 
 
 if __name__ == "__main__":
