@@ -68,13 +68,28 @@ export function fnosLoginUrl(baseUrl: string): string {
   return `${origin}/login?redirect_uri=${encodeURIComponent(redirect)}`
 }
 
-// preferredFnOSLoginUrl 选择飞牛登录入口：局域网可达时优先局域网，否则回退远程地址。
-export async function preferredFnOSLoginUrl(
-  profile: ServerProfile,
-): Promise<{ url: string; lan: boolean }> {
+export interface FnOSEndpoint {
+  originBase: string
+  gatewayBase: string
+  loginUrl: string
+  lan: boolean
+}
+
+export function gatewayBaseUrl(rawBase: string): string {
+  const url = appLaunchUrl(rawBase)
+  return url.endsWith('/') ? url : `${url}/`
+}
+
+export async function resolveFnOSEndpoint(profile: ServerProfile): Promise<FnOSEndpoint> {
   // 飞牛网关要求先建立 NAS 登录会话；直接打开应用路径会返回 invalid token。
-  const lanLoginUrl = fnosLoginUrl(profile.baseUrl)
-  if (!profile.remoteUrl) return { url: lanLoginUrl, lan: true }
+  const build = (rawBase: string, lan: boolean): FnOSEndpoint => ({
+    originBase: normalizeBaseUrl(rawBase),
+    gatewayBase: gatewayBaseUrl(rawBase),
+    loginUrl: fnosLoginUrl(rawBase),
+    lan,
+  })
+  const lanEndpoint = build(profile.baseUrl, true)
+  if (!profile.remoteUrl) return lanEndpoint
   try {
     const result = await native.probe(launchUrl(profile), 3000)
     if (
@@ -82,15 +97,55 @@ export async function preferredFnOSLoginUrl(
       result.status === 401 ||
       result.status === 403
     ) {
-      return { url: lanLoginUrl, lan: true }
+      return lanEndpoint
     }
   } catch (error) {
     if (profile.allowSelfSigned && /certificate|ssl/i.test(String(error))) {
-      return { url: lanLoginUrl, lan: true }
+      return lanEndpoint
     }
     /* 局域网不可达，使用远程地址 */
   }
-  return { url: fnosLoginUrl(profile.remoteUrl), lan: false }
+  return build(profile.remoteUrl, false)
+}
+
+// preferredFnOSLoginUrl 选择飞牛登录入口：局域网可达时优先局域网，否则回退远程地址。
+export async function preferredFnOSLoginUrl(
+  profile: ServerProfile,
+): Promise<{ url: string; lan: boolean }> {
+  const endpoint = await resolveFnOSEndpoint(profile)
+  return { url: endpoint.loginUrl, lan: endpoint.lan }
+}
+
+export function isFnOSGatewayUrl(url: string): boolean {
+  try {
+    const pathname = new URL(url).pathname
+    return pathname === GATEWAY_PATH || pathname.startsWith(`${GATEWAY_PATH}/`)
+  } catch {
+    return false
+  }
+}
+
+export async function clearFnOSCookies(profile: ServerProfile): Promise<void> {
+  const urls = new Set<string>()
+  const addBase = (raw?: string) => {
+    if (!raw) return
+    try {
+      const normalized = normalizeBaseUrl(raw)
+      urls.add(`${normalized}/`)
+      urls.add(appLaunchUrl(normalized))
+    } catch {
+      /* ignore invalid url */
+    }
+  }
+  addBase(profile.baseUrl)
+  addBase(profile.remoteUrl)
+  for (const url of urls) {
+    try {
+      await native.clearCookies(url)
+    } catch {
+      /* ignore */
+    }
+  }
 }
 
 export function detectKindFromUrl(raw: string): ServerKind | undefined {

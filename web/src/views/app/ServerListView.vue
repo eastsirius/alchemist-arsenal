@@ -87,14 +87,15 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import { ArrowLeft, Moon, Plus, Sunny } from '@element-plus/icons-vue'
-import native from '@native'
+import { useAuthStore } from '@/stores/auth'
 import { useServerStore } from '@/stores/server'
 import { useThemeStore } from '@/stores/theme'
-import { detectServer, launchUrl, type ServerProfile } from '@/connection/servers'
+import { clearFnOSCookies, detectServer, type ServerProfile } from '@/connection/servers'
 
 const { t } = useI18n()
 const router = useRouter()
 const server = useServerStore()
+const auth = useAuthStore()
 const theme = useThemeStore()
 
 const busyId = ref('')
@@ -123,7 +124,7 @@ async function goBack() {
     return
   }
   if (active.kind === 'fnos') {
-    await router.replace({ name: 'server-open', params: { id: active.id } })
+    await enterFnOS(active)
     return
   }
   if (server.token) {
@@ -133,12 +134,26 @@ async function goBack() {
   await router.replace({ name: 'server-login', params: { id: active.id } })
 }
 
+async function enterFnOS(profile: ServerProfile) {
+  const ok = await server.checkFnOSSession()
+  if (ok) {
+    try {
+      await auth.fetchMe()
+      await router.replace({ name: 'workspaces' })
+      return
+    } catch {
+      /* 会话校验失败，进入登录页 */
+    }
+  }
+  await router.replace({ name: 'server-open', params: { id: profile.id } })
+}
+
 async function connect(profile: ServerProfile) {
   busyId.value = profile.id
   try {
     await server.setActive(profile.id)
     if (profile.kind === 'fnos') {
-      await router.replace({ name: 'server-open', params: { id: profile.id } })
+      await enterFnOS(profile)
       return
     }
     if (server.token) {
@@ -186,12 +201,7 @@ async function remove(profile: ServerProfile) {
     return
   }
   if (profile.kind === 'fnos') {
-    try {
-      await native.clearCookies(launchUrl(profile))
-      if (profile.remoteUrl) await native.clearCookies(launchUrl(profile, true))
-    } catch {
-      /* ignore */
-    }
+    await clearFnOSCookies(profile)
   }
   await server.removeServer(profile.id)
   ElMessage.success(t('server.deleted'))

@@ -11,7 +11,7 @@
         </span>
         <span>
           <b>{{ t('app.title') }}</b>
-          <span>v{{ app.version || '0.2.0-3' }}</span>
+          <span>v{{ app.version || '0.2.1-0' }}</span>
         </span>
       </router-link>
 
@@ -217,7 +217,7 @@
           </span>
           <span>
             <b>{{ t('app.title') }}</b>
-            <span>v{{ app.version || '0.2.0-3' }}</span>
+            <span>v{{ app.version || '0.2.1-0' }}</span>
           </span>
           </div>
           <button class="icon-btn drawer-close" type="button" :aria-label="t('common.close')" @click="drawerOpen = false">
@@ -331,7 +331,7 @@
       </span>
       <div>
         <b>{{ t('app.title') }}</b>
-        <span>v{{ app.version || '0.2.0-3' }}</span>
+        <span>v{{ app.version || '0.2.1-0' }}</span>
       </div>
     </div>
     <p class="about-desc">{{ t('about.description') }}</p>
@@ -536,9 +536,14 @@ function openServers() {
 async function logout() {
   if (isApp) {
     const activeId = server.activeId
+    const activeKind = server.activeKind
     await server.logout()
     if (activeId) {
-      router.replace({ name: 'server-login', params: { id: activeId } })
+      router.replace(
+        activeKind === 'fnos'
+          ? { name: 'server-open', params: { id: activeId } }
+          : { name: 'server-login', params: { id: activeId } },
+      )
     } else {
       router.replace({ name: 'app-servers' })
     }

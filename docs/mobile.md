@@ -7,7 +7,7 @@
 | 独立 Web | 浏览器访问标准部署 | 本地账号 Cookie + CSRF | 桌面侧栏 / 手机底部标签 |
 | 飞牛桌面 Web | fnOS 桌面 iframe | 飞牛网关注入 `X-Trim-*` | 桌面侧栏 |
 | 飞牛 APP 内嵌 | 飞牛手机 APP iframe | 飞牛网关注入 `X-Trim-*` | 紧凑顶栏 + 底部标签 |
-| Android APP | Capacitor WebView | 标准部署 Bearer Token；飞牛部署走内嵌 WebView | 手机底部标签 |
+| Android APP | Capacitor 主 WebView | 标准部署 Bearer Token；飞牛部署网关 Cookie（登录阶段使用内嵌 WebView） | 手机底部标签 |
 
 除 Android APP 外，其余形态使用同一份静态资源，由 Go 二进制通过 `go:embed` 提供。
 
@@ -85,13 +85,19 @@ export ANDROID_KEY_PASSWORD=...
 
 ### 2.4 飞牛部署与 fnos.net
 
-飞牛部署不在 APP 内直接调用业务 API，而是在应用内 WebView 中打开飞牛登录页，登录成功后再跳转到应用：
+Android APP 中飞牛部署与标准部署一样，使用 Capacitor 主 WebView 加载 APP 内置前端；仅登录阶段使用 `FnOSBrowserPlugin` 覆盖 WebView 完成飞牛登录：
 
-```
-https://<主机>/login?redirect_uri=%2Fapp%2Falchemist-arsenal%2F
-```
+1. 解析局域网/远程飞牛网关地址，API 基址为 `<网关>/app/alchemist-arsenal/api/v1`。
+2. 主 WebView 以 Cookie 模式调用业务 API，不注册也不使用 APP Bearer 令牌。
+3. 会话无效时进入「登录飞牛」页，通过内嵌 WebView 打开飞牛登录页：
 
-登录、网关注入身份与 Cookie 全部由飞牛完成。直接打开 `/app/alchemist-arsenal/` 时，未建立 NAS 会话会被网关返回 `invalid token`。服务器可同时保存：
+   ```
+   https://<主机>/login?redirect_uri=%2Fapp%2Falchemist-arsenal%2F
+   ```
+
+4. 登录成功跳转到 `/app/alchemist-arsenal/` 后，检测 `/api/v1/me` 可用即自动关闭登录 WebView，回到主 WebView 进入工作空间。
+
+主 WebView 配置了 `CapacitorHttp`，API 请求由原生 HTTP 发出，并通过 `CapacitorCookieManager` 自动携带登录 WebView 建立的飞牛 Cookie；网关注入 `X-Trim-*` 身份完成认证。飞牛登录态依赖网关 Cookie 有效期：持久 Cookie 可在 APP 冷启动后自动恢复，会话 Cookie 失效后需重新登录。直接打开 `/app/alchemist-arsenal/` 时，未建立 NAS 会话会被网关返回 `invalid token`。服务器可同时保存：
 
 - 局域网地址：`http://192.168.1.10:5666`
 - 远程地址：`https://<FNID>.fnos.net`
@@ -107,15 +113,22 @@ FN Connect 说明：
 
 ### 2.5 内嵌 WebView 能力
 
-`web/android/app/src/main/java/com/eastsirius/arsenal/FnOSBrowserPlugin.java` 提供：
+`web/android/app/src/main/java/com/eastsirius/arsenal/FnOSBrowserPlugin.java` 仅用于飞牛登录阶段，提供：
 
-- JavaScript、DOM Storage、Cookie、第三方 Cookie
+- JavaScript、DOM Storage、Cookie、第三方 Cookie（与主 WebView、原生 HTTP 共享）
 - 文件选择器（图标、预览图、附件上传）
 - `window.open` 在当前 WebView 打开
 - 返回键先走 WebView 历史
 - 外链交给系统浏览器
 - SSL 默认严格；仅当服务器开启「允许自签名证书」且使用局域网地址时放行
 - 清除指定服务器的 Cookie
+
+`FnOSSessionPlugin.java` 负责：
+
+- 按服务器白名单在原生 HTTP 层放行自签名证书（仅「允许自签名证书」且为局域网地址）
+- 刷新 WebView Cookie 存储，确保登录 Cookie 可被原生 HTTP 读取
+
+业务界面在主 WebView 中运行，因此飞牛部署同样支持物品/附件上传、图片预览、蓝牙标签打印机与 APP 版本更新。
 
 ### 2.6 版本更新
 
@@ -133,9 +146,9 @@ FN Connect 说明：
 
 版本号规则：
 
-- 发布标签与 APP `versionName` 使用完整版本，如 `0.2.0-3`。
-- `versionCode = major*1000000 + minor*10000 + patch*100 + 修订号`，例如 `0.2.0-3 → 20003`，确保同基线版本的升级可被 Android 接受。
-- 更新检查按 `x.y.z[-r]` 比较；`0.2.0-3` 高于 `0.2.0` 与 `0.2.0-0`。
+- 发布标签与 APP `versionName` 使用完整版本，如 `0.2.1-0`。
+- `versionCode = major*1000000 + minor*10000 + patch*100 + 修订号`，例如 `0.2.1-0 → 20100`，确保同基线版本的升级可被 Android 接受。
+- 更新检查按 `x.y.z[-r]` 比较；`0.2.1-0` 高于 `0.2.0` 与 `0.2.0-0`。
 
 ### 2.7 图标与启动页
 
@@ -159,9 +172,9 @@ python scripts/gen-app-icons.py
 
 ### 2.8 蓝牙标签打印机（得力 Q1A）
 
-Android APP（标准部署模式）支持连接得力 Q1A 蓝牙标签打印机，直接打印物品标签。
+Android APP（标准部署与飞牛部署模式）支持连接得力 Q1A 蓝牙标签打印机，直接打印物品标签。
 
-- **支持范围**：仅 Android APP 标准部署模式；飞牛部署内嵌 WebView 暂不支持。
+- **支持范围**：Android APP 的标准部署与飞牛部署（业务界面使用主 WebView）；飞牛 Web 与飞牛 APP 内嵌不支持。
 - **标签规格**：15×30mm 间隙标签纸，203 DPI，打印头宽度 96 点（12 字节/行），走纸 240 行，位图总量 2880 字节。
 - **标签内容**：二维码（内容为物品 UID）、物品类名、备注、容器路径、UID 后 8 位；渲染为 1-bit 黑白光栅后在本地经 BLE 发送。
 - **入口**：
@@ -187,7 +200,8 @@ Android APP（标准部署模式）支持连接得力 Q1A 蓝牙标签打印机�
 - CORS 仅回显 `CORS_ALLOWED_ORIGINS` 中的来源。
 - Web 端「下载 APP」指向 GitHub 最新 Release 页面（可通过 `APP_RELEASE_URL` 覆盖），不再由服务端保存或提供 APK；Android APP 内不显示该入口。
 - 允许 HTTP 明文访问以支持局域网 NAS；公网访问建议使用 HTTPS 与有效证书。
-- 标准部署使用 HTTPS 时需要有效证书；自签名证书放行仅用于飞牛部署的内嵌 WebView。
+- 标准部署使用 HTTPS 时需要有效证书；飞牛部署的自签名证书放行仅对开启「允许自签名证书」的局域网服务器按主机白名单生效（登录 WebView 与原生 HTTP 均受控）。
+- 飞牛部署复用飞牛网关 Cookie 认证，不签发 APP 令牌；删除服务器或退出登录时清理对应 Cookie。
 
 ## 四、验收清单
 

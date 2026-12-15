@@ -3,7 +3,7 @@
 - 应用中文名：炼金术士的军火库
 - 应用英文名：Alchemist's Arsenal
 - 代码项目名：alchemist-arsenal
-- 应用版本：0.2.0-3
+- 应用版本：0.2.1-0
 - 文档状态：已确认
 
 ## 一、总体方案
@@ -208,9 +208,9 @@
 
 ## 十二、版本与镜像
 
-- 应用版本 `0.2.0-3`
-- `fnpack` 仅支持 `x.y.z[-整数]`，当前版本 `0.2.0-3` 直接兼容
-- 镜像地址：`ghcr.io/eastsirius/alchemist-arsenal`，版本标签 `0.2.0-3`
+- 应用版本 `0.2.1-0`
+- `fnpack` 仅支持 `x.y.z[-整数]`，当前版本 `0.2.1-0` 直接兼容
+- 镜像地址：`ghcr.io/eastsirius/alchemist-arsenal`，版本标签 `0.2.1-0`
 
 ## 十三、多端前端与 Android APP
 
@@ -221,7 +221,7 @@
 | 独立 Web | `build:web`，内嵌 Go 二进制 | 本地账号 Cookie + CSRF | 桌面侧栏 / 手机底部标签 |
 | 飞牛桌面 Web | 同上，iframe `/app/alchemist-arsenal` | 飞牛网关 `X-Trim-*` | 桌面侧栏 |
 | 飞牛 APP 内嵌 | 同上 | 飞牛网关 `X-Trim-*` | 紧凑顶栏 + 底部标签 |
-| Android APP | `build:app` → `dist-app` → Capacitor | 标准部署 Bearer Token；飞牛部署 WebView | 手机底部标签 |
+| Android APP | `build:app` → `dist-app` → Capacitor | 标准部署 Bearer Token；飞牛部署网关 Cookie（登录页内嵌 WebView，业务主 WebView） | 手机底部标签 |
 
 前端使用 Vite 构建目标区分 Web 与 APP：
 

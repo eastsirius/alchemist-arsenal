@@ -168,15 +168,45 @@ async function appGuard(to: import('vue-router').RouteLocationNormalized) {
     return { name: 'app-servers' }
   }
 
-  if (active.kind === 'fnos') {
-    if (isManagePage) return true
-    if (to.name === 'server-open' && String(to.params.id) === active.id) return true
-    return { name: 'server-open', params: { id: active.id } }
-  }
-
   if (isManagePage) return true
 
   const app = useAppStore()
+  const auth = useAuthStore()
+
+  if (active.kind === 'fnos') {
+    if (to.name === 'server-open') return true
+    if (to.name === 'server-login' || to.name === 'login') {
+      return { name: 'server-open', params: { id: active.id }, query: to.query }
+    }
+    if (to.name === 'setup') {
+      return { name: 'workspaces' }
+    }
+    if (!app.loaded) {
+      try {
+        await app.loadPublicInfo(true)
+      } catch {
+        return {
+          name: 'server-open',
+          params: { id: active.id },
+          query: { redirect: to.fullPath },
+        }
+      }
+    }
+    if (to.meta.public) return true
+    if (!auth.loaded) {
+      try {
+        await auth.fetchMe()
+      } catch {
+        return {
+          name: 'server-open',
+          params: { id: active.id },
+          query: { redirect: to.fullPath },
+        }
+      }
+    }
+    return true
+  }
+
   if (!app.loaded) {
     try {
       await app.loadPublicInfo(true)
@@ -219,7 +249,6 @@ async function appGuard(to: import('vue-router').RouteLocationNormalized) {
     return true
   }
 
-  const auth = useAuthStore()
   if (!auth.loaded) {
     try {
       await auth.fetchMe()

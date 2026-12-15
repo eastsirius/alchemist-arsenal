@@ -93,7 +93,7 @@ onMounted(async () => {
     return
   }
   if (current.kind === 'fnos') {
-    await router.replace({ name: 'server-open', params: { id: current.id } })
+    await router.replace({ name: 'server-open', params: { id: current.id }, query: route.query })
     return
   }
   if (server.token) {

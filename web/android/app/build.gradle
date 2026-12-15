@@ -6,8 +6,8 @@ def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
 def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
-def arsenalVersionName = project.findProperty('arsenalVersionName') ?: '0.2.0-3'
-def arsenalVersionCode = (project.findProperty('arsenalVersionCode') ?: '20003').toInteger()
+def arsenalVersionName = project.findProperty('arsenalVersionName') ?: '0.2.1-0'
+def arsenalVersionCode = (project.findProperty('arsenalVersionCode') ?: '20100').toInteger()
 def keystorePath = System.getenv('ANDROID_KEYSTORE_PATH')
 
 android {

@@ -95,7 +95,7 @@
       </div>
     </div>
 
-    <PrinterSettingsCard v-if="isAppBuild && app.mode === 'standalone'" />
+    <PrinterSettingsCard v-if="isAppBuild" />
 
     <div v-if="auth.canToggleSuperAdmin" class="section-card">
       <h3 class="section-title">{{ t('system.superAdminMode') }}</h3>

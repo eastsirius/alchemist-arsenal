@@ -235,6 +235,7 @@ public class FnOSBrowserPlugin extends Plugin {
             @Override
             public void onPageFinished(WebView view, String url) {
                 if (loading != null) loading.setVisibility(View.GONE);
+                CookieManager.getInstance().flush();
                 JSObject data = new JSObject();
                 data.put("url", url);
                 notifyListeners("pageLoaded", data);

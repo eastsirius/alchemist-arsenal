@@ -2,7 +2,7 @@
 
 一款支持多用户、多军火库（工作空间）分享的物品管理应用。可以作为飞牛 fnOS 应用安装，也可以作为标准 B/S 平台通过 Docker 部署，并提供 Android APP 连接标准部署或飞牛部署服务器。
 
-- 应用版本：`0.2.0-3`
+- 应用版本：`0.2.1-0`
 - 代码项目名：`alchemist-arsenal`
 - 当前状态：标签、容器、物品管理、权限与军火库管理均已实现；已支持飞牛桌面/飞牛 APP 内嵌/独立 Web/Android APP 四种形态
 
@@ -19,7 +19,7 @@
 - 国际化：首期仅简体中文，语言包可扩展
 - 双存储：SQLite（默认）/ PostgreSQL；本地目录（默认）/ S3 兼容对象存储（已验证 RustFS）
 - 多端界面：现代炼金术主题，浅色/深色跟随系统；桌面侧栏、手机底部标签、飞牛 iframe 紧凑顶栏共用同一套页面
-- Android APP：支持多服务器管理与切换；标准部署走 Bearer Token，飞牛部署在应用内 WebView 中打开，兼容局域网与 fnos.net 远程地址；系统设置中可检查版本、查看更新记录并下载安装升级
+- Android APP：支持多服务器管理与切换；标准部署走 Bearer Token，飞牛部署通过飞牛登录页建立网关会话后复用主 WebView 与网关 Cookie 访问，兼容局域网与 fnos.net 远程地址；支持得力 Q1A 蓝牙标签打印；系统设置中可检查版本、查看更新记录并下载安装升级
 
 ## 技术栈
 
@@ -85,7 +85,7 @@ docker compose --env-file deploy/bs/.env -f deploy/bs/docker-compose.yaml up -d
 
 使用独立版 Compose 时，可将 `docker compose` 替换为 `docker-compose`。
 
-镜像名称通过 `ARSENAL_IMAGE` 指定，默认 `ghcr.io/eastsirius/alchemist-arsenal:0.2.0-3`；配置项见 `deploy/bs/.env.example`。
+镜像名称通过 `ARSENAL_IMAGE` 指定，默认 `ghcr.io/eastsirius/alchemist-arsenal:0.2.1-0`；配置项见 `deploy/bs/.env.example`。
 
 需要 PostgreSQL + RustFS 独立组件部署时，使用 `deploy/bs/docker-compose.rustfs.yaml`，配套配置见 `deploy/bs/.env.rustfs.example`。
 
@@ -106,13 +106,13 @@ docker compose --env-file deploy/bs/.env -f deploy/bs/docker-compose.yaml up -d
 3. 在飞牛设备上加载镜像并安装：
 
 ```bash
-docker load -i alchemist-arsenal-0.2.0-3.tar
-appcenter-cli install-fpk alchemist-arsenal-0.2.0-3.fpk
+docker load -i alchemist-arsenal-0.2.1-0.tar
+appcenter-cli install-fpk alchemist-arsenal-0.2.1-0.fpk
 ```
 
 应用通过飞牛统一网关访问，入口为 `/app/alchemist-arsenal`。网关会透传 `X-Trim-Userid`、`X-Trim-Username`、`X-Trim-Isadmin` 请求头，应用据此关联飞牛用户。
 
-> 镜像地址为 `ghcr.io/eastsirius/alchemist-arsenal`，版本标签 `0.2.0-3`。构建后可执行 `docker push ghcr.io/eastsirius/alchemist-arsenal:0.2.0-3` 发布（需先 `docker login ghcr.io`）。
+> 镜像地址为 `ghcr.io/eastsirius/alchemist-arsenal`，版本标签 `0.2.1-0`。构建后可执行 `docker push ghcr.io/eastsirius/alchemist-arsenal:0.2.1-0` 发布（需先 `docker login ghcr.io`）。
 
 ### 3. Android APP
 
@@ -137,12 +137,12 @@ export ANDROID_KEY_PASSWORD=...
 ./scripts/build-android.sh
 ```
 
-产物位于 `dist/alchemist-arsenal-0.2.0-3-debug.apk`（release 无 `-debug` 后缀）。
+产物位于 `dist/alchemist-arsenal-0.2.1-0-debug.apk`（release 无 `-debug` 后缀）。
 
 APP 内可添加多个服务器：
 
 - **标准部署**：输入地址后自动识别，使用账号密码换取 Bearer 令牌
-- **飞牛部署**：输入局域网地址与可选的 `https://<FNID>.fnos.net` 远程地址，在应用内 WebView 中打开
+- **飞牛部署**：输入局域网地址与可选的 `https://<FNID>.fnos.net` 远程地址，登录飞牛后在 APP 主 WebView 中打开
 
 服务器管理、远程访问与内置浏览器说明见 [移动端说明](docs/mobile.md)。
 
@@ -172,7 +172,7 @@ APP 内可添加多个服务器：
 
 ## 版本说明
 
-应用版本为 `0.2.0-3`，符合飞牛 `fnpack` 的 `x.y.z[-整数]` 格式。`VERSION`、`web/package.json` 与 `deploy/fnos/manifest` 保持一致，可用 `scripts/check-version.sh` 校验。
+应用版本为 `0.2.1-0`，符合飞牛 `fnpack` 的 `x.y.z[-整数]` 格式。`VERSION`、`web/package.json` 与 `deploy/fnos/manifest` 保持一致，可用 `scripts/check-version.sh` 校验。
 
 ## 测试
 

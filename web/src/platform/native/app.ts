@@ -39,6 +39,13 @@ interface FnOSBrowserPlugin {
 
 const FnOSBrowser = registerPlugin<FnOSBrowserPlugin>('FnOSBrowser')
 
+interface FnOSSessionPlugin {
+  setTrustedHosts(options: { hosts: string[] }): Promise<void>
+  flushCookies(): Promise<void>
+}
+
+const FnOSSession = registerPlugin<FnOSSessionPlugin>('FnOSSession')
+
 interface SystemBarsPlugin {
   setTheme(options: { dark: boolean }): Promise<void>
 }
@@ -151,6 +158,9 @@ export const native: NativeBridge = {
   },
   async clearCookies(url) {
     await FnOSBrowser.clearCookies({ url })
+  },
+  async setFnOSTrustedHosts(hosts) {
+    await FnOSSession.setTrustedHosts({ hosts })
   },
 
   async onBackButton(callback) {

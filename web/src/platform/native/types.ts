@@ -97,6 +97,7 @@ export interface NativeBridge {
   onFnOSPageLoaded(callback: (url: string) => void): Promise<() => void>
   onFnOSClosed(callback: () => void): Promise<() => void>
   clearCookies(url: string): Promise<void>
+  setFnOSTrustedHosts(hosts: string[]): Promise<void>
 
   onBackButton(callback: () => void): Promise<() => void>
   onResume(callback: () => void): Promise<() => void>

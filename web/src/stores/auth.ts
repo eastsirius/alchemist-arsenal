@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import api, { isBearerMode } from '@/api/client'
+import api, { isBearerMode, isFnOSMode } from '@/api/client'
 import type { Me } from '@/api/types'
 
 export const useAuthStore = defineStore('auth', {
@@ -40,7 +40,7 @@ export const useAuthStore = defineStore('auth', {
       return data
     },
     async logout() {
-      if (isBearerMode()) {
+      if (isBearerMode() || isFnOSMode()) {
         const { useServerStore } = await import('./server')
         await useServerStore().logout()
       } else {

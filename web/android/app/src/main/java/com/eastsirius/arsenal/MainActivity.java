@@ -1,5 +1,6 @@
 package com.eastsirius.arsenal;
 
+import android.webkit.CookieManager;
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;
 import com.getcapacitor.BridgeActivity;
@@ -12,7 +13,13 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SystemBarsPlugin.class);
         registerPlugin(AppUpdaterPlugin.class);
         registerPlugin(DeliPrinterPlugin.class);
+        registerPlugin(FnOSSessionPlugin.class);
         super.onCreate(savedInstanceState);
+        CookieManager cookieManager = CookieManager.getInstance();
+        cookieManager.setAcceptCookie(true);
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            cookieManager.setAcceptThirdPartyCookies(getBridge().getWebView(), true);
+        }
         EdgeToEdge.enable(this);
     }
 }

@@ -36,11 +36,21 @@ async function bootstrap() {
 
     window.addEventListener('arsenal:unauthorized', () => {
       const id = server.activeId
-      if (id) {
-        void router.replace({ name: 'server-login', params: { id } })
-      } else {
+      if (!id) {
         void router.replace({ name: 'server-new' })
+        return
       }
+      if (server.activeKind === 'fnos') {
+        if (router.currentRoute.value.name !== 'server-open') {
+          void router.replace({
+            name: 'server-open',
+            params: { id },
+            query: { redirect: router.currentRoute.value.fullPath },
+          })
+        }
+        return
+      }
+      void router.replace({ name: 'server-login', params: { id } })
     })
 
     void native.onFnOSClosed(() => {
@@ -88,6 +98,17 @@ async function bootstrap() {
     })
 
     void native.onResume(async () => {
+      if (server.activeKind === 'fnos' && server.activeId) {
+        const ok = await server.checkFnOSSession()
+        if (!ok && router.currentRoute.value.name !== 'server-open') {
+          await router.replace({
+            name: 'server-open',
+            params: { id: server.activeId },
+            query: { redirect: router.currentRoute.value.fullPath },
+          })
+        }
+        return
+      }
       if (server.activeKind !== 'standalone' || !server.token) return
       try {
         if (server.tokenNeedsRefresh) await server.refreshToken()

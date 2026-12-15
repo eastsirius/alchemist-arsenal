@@ -2,7 +2,14 @@ import { defineStore } from 'pinia'
 import native from '@native'
 import api, { configureApi, resetApi } from '@/api/client'
 import { clearAssetCache } from '@/platform/asset-url'
-import { normalizeBaseUrl, newServerId, type ServerProfile } from '@/connection/servers'
+import {
+  clearFnOSCookies,
+  normalizeBaseUrl,
+  newServerId,
+  resolveFnOSEndpoint,
+  type FnOSEndpoint,
+  type ServerProfile,
+} from '@/connection/servers'
 import { resetSessionStores } from './session'
 
 const SERVERS_KEY = 'arsenal.servers.v1'
@@ -28,6 +35,7 @@ export const useServerStore = defineStore('server', {
     tokenExpiresAt: 0,
     ready: false,
     busy: false,
+    fnosEndpoint: null as FnOSEndpoint | null,
   }),
   getters: {
     activeServer(state): ServerProfile | null {
@@ -56,7 +64,7 @@ export const useServerStore = defineStore('server', {
       if (this.activeId) {
         await this.loadToken(this.activeId)
       }
-      this.configureActive()
+      await this.configureActive()
       this.ready = true
     },
 
@@ -139,7 +147,10 @@ export const useServerStore = defineStore('server', {
       if (patch.remoteUrl) next.remoteUrl = normalizeBaseUrl(patch.remoteUrl)
       this.profiles[index] = next
       await this.persistProfiles()
-      if (id === this.activeId) this.configureActive()
+      if (id === this.activeId) {
+        await this.configureActive()
+        resetSessionStores()
+      }
     },
 
     async removeServer(id: string) {
@@ -153,7 +164,7 @@ export const useServerStore = defineStore('server', {
         if (this.activeId) {
           await this.loadToken(this.activeId)
         }
-        this.configureActive()
+        await this.configureActive()
         resetSessionStores()
       }
     },
@@ -166,16 +177,49 @@ export const useServerStore = defineStore('server', {
       await this.persistProfiles()
       await this.persistActive()
       await this.loadToken(id)
-      this.configureActive()
+      await this.configureActive()
       resetSessionStores()
     },
 
-    configureActive() {
+    async configureActive() {
       const profile = this.activeServer
-      if (!profile || profile.kind !== 'standalone') {
+      if (!profile) {
+        this.fnosEndpoint = null
+        await this.applyTrustedHosts([])
         resetApi()
         return
       }
+      if (profile.kind === 'fnos') {
+        try {
+          this.fnosEndpoint = await resolveFnOSEndpoint(profile)
+        } catch {
+          this.fnosEndpoint = null
+        }
+        if (!this.fnosEndpoint) {
+          await this.applyTrustedHosts([])
+          resetApi()
+          return
+        }
+        let trustedHosts: string[] = []
+        if (profile.allowSelfSigned && this.fnosEndpoint.lan) {
+          try {
+            trustedHosts = [new URL(this.fnosEndpoint.originBase).hostname]
+          } catch {
+            trustedHosts = []
+          }
+        }
+        await this.applyTrustedHosts(trustedHosts)
+        configureApi({
+          baseUrl: `${this.fnosEndpoint.gatewayBase}api/v1`,
+          mode: 'fnos',
+          onUnauthorized: () => {
+            void this.handleUnauthorized()
+          },
+        })
+        return
+      }
+      this.fnosEndpoint = null
+      await this.applyTrustedHosts([])
       configureApi({
         baseUrl: `${profile.baseUrl}/api/v1`,
         mode: 'bearer',
@@ -186,12 +230,38 @@ export const useServerStore = defineStore('server', {
       })
     },
 
+    async applyTrustedHosts(hosts: string[]) {
+      try {
+        await native.setFnOSTrustedHosts(hosts)
+      } catch {
+        /* optional on older clients */
+      }
+    },
+
+    async checkFnOSSession(): Promise<boolean> {
+      const profile = this.activeServer
+      if (!profile || profile.kind !== 'fnos') return false
+      if (!this.fnosEndpoint) {
+        await this.configureActive()
+      }
+      const endpoint = this.fnosEndpoint
+      if (!endpoint) return false
+      try {
+        const result = await native.probe(`${endpoint.gatewayBase}api/v1/me`, 5000)
+        if (result.status < 200 || result.status >= 300) return false
+        const data = JSON.parse(result.body) as { user?: unknown }
+        return Boolean(data && data.user)
+      } catch {
+        return false
+      }
+    },
+
     async login(username: string, password: string): Promise<unknown> {
       const profile = this.activeServer
       if (!profile || profile.kind !== 'standalone') {
         throw new Error('当前服务器不支持账号登录')
       }
-      this.configureActive()
+      await this.configureActive()
       const { data } = await api.post<LoginResponse>('/auth/app/login', {
         username,
         password,
@@ -212,6 +282,13 @@ export const useServerStore = defineStore('server', {
 
     async logout() {
       const profile = this.activeServer
+      if (profile?.kind === 'fnos') {
+        await clearFnOSCookies(profile)
+        clearAssetCache()
+        resetSessionStores()
+        await this.configureActive()
+        return
+      }
       try {
         if (this.token) await api.post('/auth/app/logout')
       } catch {
@@ -225,6 +302,14 @@ export const useServerStore = defineStore('server', {
 
     async handleUnauthorized() {
       const profile = this.activeServer
+      if (profile?.kind === 'fnos') {
+        clearAssetCache()
+        resetSessionStores()
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('arsenal:unauthorized'))
+        }
+        return
+      }
       if (profile) await this.clearStoredToken(profile.id)
       resetApi()
       clearAssetCache()

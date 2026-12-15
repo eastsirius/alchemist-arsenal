@@ -1,5 +1,5 @@
 import { ref, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue'
-import api, { isBearerMode } from '@/api/client'
+import api, { needsAuthenticatedAssetFetch } from '@/api/client'
 
 interface CacheEntry {
   url?: string
@@ -15,7 +15,7 @@ async function fetchObjectUrl(raw: string): Promise<string> {
 
 export async function resolveAssetUrl(raw: string): Promise<string> {
   if (!raw) return ''
-  if (!isBearerMode()) return raw
+  if (!needsAuthenticatedAssetFetch()) return raw
 
   const cached = cache.get(raw)
   if (cached?.url) return cached.url
@@ -46,7 +46,7 @@ export function useAssetUrl(source: MaybeRefOrGetter<string | undefined | null>)
         result.value = ''
         return
       }
-      if (!isBearerMode()) {
+      if (!needsAuthenticatedAssetFetch()) {
         result.value = raw
         return
       }

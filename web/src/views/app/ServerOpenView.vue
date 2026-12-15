@@ -12,9 +12,18 @@
       </div>
     </div>
 
+    <el-alert
+      v-if="error"
+      :title="error"
+      type="error"
+      :closable="false"
+      show-icon
+      style="margin-bottom: 14px"
+    />
+
     <p class="open-hint">{{ t('server.openSubtitle') }}</p>
 
-    <el-button type="primary" :loading="opening" class="primary-btn" @click="openApp">
+    <el-button type="primary" :loading="opening" class="primary-btn" @click="openLogin">
       <el-icon style="margin-right: 6px"><Link /></el-icon>
       {{ t('server.openApp') }}
     </el-button>
@@ -35,16 +44,18 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import { Link, Refresh, Switch } from '@element-plus/icons-vue'
 import native from '@native'
+import { errorMessage } from '@/api/client'
 import AuthShell from '@/components/app/AuthShell.vue'
 import UpdateDialog from '@/components/app/UpdateDialog.vue'
-import { preferredFnOSLoginUrl } from '@/connection/servers'
+import { isFnOSGatewayUrl } from '@/connection/servers'
 import { fnosBrowserOpen } from '@/platform/fnos-session'
+import { useAuthStore } from '@/stores/auth'
 import { useServerStore } from '@/stores/server'
 import { useThemeStore } from '@/stores/theme'
 
@@ -52,14 +63,24 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const server = useServerStore()
+const auth = useAuthStore()
 const theme = useThemeStore()
 
 const opening = ref(false)
+const error = ref('')
 const updateOpen = ref(false)
+
+let pageUnsub: (() => void) | null = null
+let closeUnsub: (() => void) | null = null
+let finishing = false
 
 const profile = computed(
   () => server.profiles.find((item) => item.id === String(route.params.id)) ?? null,
 )
+
+onBeforeUnmount(() => {
+  cleanupListeners()
+})
 
 onMounted(async () => {
   if (!server.ready) await server.init()
@@ -67,32 +88,137 @@ onMounted(async () => {
   const current = server.profiles.find((item) => item.id === id)
   if (!current) {
     await router.replace(
-      server.profiles.length > 0 ? { name: 'app-servers' } : { name: 'server-new' },
+      server.profiles.length > 0
+        ? { name: 'app-servers' }
+        : { name: 'server-new' },
     )
     return
   }
   if (current.kind !== 'fnos') {
     await router.replace({ name: 'server-login', params: { id: current.id } })
+    return
+  }
+  if (server.activeId !== current.id) {
+    await server.setActive(current.id)
+  } else if (!server.fnosEndpoint) {
+    await server.configureActive()
+  }
+  const ok = await server.checkFnOSSession()
+  if (ok) {
+    try {
+      await auth.fetchMe()
+      await enterApp()
+    } catch {
+      /* 留在登录页 */
+    }
   }
 })
 
-async function openApp() {
-  const current = profile.value
-  if (!current) return
-  opening.value = true
+function cleanupListeners() {
+  if (pageUnsub) {
+    pageUnsub()
+    pageUnsub = null
+  }
+  if (closeUnsub) {
+    closeUnsub()
+    closeUnsub = null
+  }
+}
+
+async function waitForSession(attempts = 4): Promise<boolean> {
+  for (let i = 0; i < attempts; i++) {
+    if (await server.checkFnOSSession()) return true
+    if (i < attempts - 1) {
+      await new Promise((resolve) => window.setTimeout(resolve, 300))
+    }
+  }
+  return false
+}
+
+async function closeOverlay() {
   try {
-    await server.setActive(current.id)
-    const target = await preferredFnOSLoginUrl(current)
+    await native.closeFnOSBrowser()
+  } catch {
+    /* ignore */
+  }
+  fnosBrowserOpen.value = false
+}
+
+async function enterApp() {
+  const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+  if (redirect.startsWith('/')) {
+    await router.replace(redirect)
+  } else {
+    await router.replace({ name: 'workspaces' })
+  }
+}
+
+async function finishLogin() {
+  if (finishing) return
+  finishing = true
+  cleanupListeners()
+  opening.value = true
+  error.value = ''
+  try {
+    await closeOverlay()
+    const ok = await waitForSession(5)
+    if (!ok) {
+      error.value = t('server.fnosLoginFailed')
+      return
+    }
+    await auth.fetchMe()
+    ElMessage.success(t('server.fnosLoginSuccess'))
+    await enterApp()
+  } catch (err) {
+    error.value = errorMessage(err)
+  } finally {
+    finishing = false
+    opening.value = false
+  }
+}
+
+async function openLogin() {
+  const current = profile.value
+  if (!current || opening.value) return
+  opening.value = true
+  error.value = ''
+  finishing = false
+  cleanupListeners()
+  try {
+    if (server.activeId !== current.id) {
+      await server.setActive(current.id)
+    } else if (!server.fnosEndpoint) {
+      await server.configureActive()
+    }
+    const endpoint = server.fnosEndpoint
+    if (!endpoint) throw new Error(t('server.unreachable'))
+
+    pageUnsub = await native.onFnOSPageLoaded((url) => {
+      if (finishing || !isFnOSGatewayUrl(url)) return
+      void finishLogin()
+    })
+    closeUnsub = await native.onFnOSClosed(() => {
+      if (finishing) return
+      void (async () => {
+        if (await waitForSession(2)) {
+          await finishLogin()
+        } else {
+          cleanupListeners()
+          opening.value = false
+        }
+      })()
+    })
+
     await native.openFnOSBrowser({
-      url: target.url,
+      url: endpoint.loginUrl,
       title: current.name,
-      allowSelfSigned: Boolean(current.allowSelfSigned && target.lan),
+      allowSelfSigned: Boolean(current.allowSelfSigned && endpoint.lan),
       dark: theme.dark,
     })
     fnosBrowserOpen.value = true
-    ElMessage.success(t('server.opened'))
   } catch (err) {
-    ElMessage.error(err instanceof Error ? err.message : t('server.unreachable'))
+    cleanupListeners()
+    error.value = err instanceof Error ? err.message : t('server.unreachable')
   } finally {
     opening.value = false
   }

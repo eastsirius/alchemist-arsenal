@@ -1,6 +1,6 @@
-import axios, { type AxiosError, type AxiosRequestConfig } from 'axios'
+import axios, { type AxiosError, type AxiosRequestConfig, type AxiosResponse } from 'axios'
 
-export type AuthMode = 'cookie' | 'bearer'
+export type AuthMode = 'cookie' | 'bearer' | 'fnos'
 
 export function appBase(): string {
   const injected = window.__ARSENAL_BASE__
@@ -32,7 +32,7 @@ export function configureApi(options: {
   if (options.baseUrl !== undefined) {
     api.defaults.baseURL = options.baseUrl
   }
-  api.defaults.withCredentials = options.mode === 'cookie'
+  api.defaults.withCredentials = options.mode !== 'bearer'
   tokenGetter = options.getToken ?? (() => null)
   unauthorizedHandler = options.onUnauthorized ?? null
   unauthorizedFired = false
@@ -49,6 +49,14 @@ export function resetApi() {
 
 export function isBearerMode(): boolean {
   return authMode === 'bearer'
+}
+
+export function isFnOSMode(): boolean {
+  return authMode === 'fnos'
+}
+
+export function needsAuthenticatedAssetFetch(): boolean {
+  return authMode === 'bearer' || authMode === 'fnos'
 }
 
 export function apiBase(): string {
@@ -69,6 +77,9 @@ api.interceptors.request.use((config) => {
     }
     return config
   }
+  if (authMode === 'fnos') {
+    return config
+  }
 
   const method = (config.method || 'get').toLowerCase()
   if (!['get', 'head', 'options'].includes(method)) {
@@ -81,19 +92,39 @@ api.interceptors.request.use((config) => {
   return config
 })
 
+function triggerUnauthorized() {
+  if (!unauthorizedHandler || unauthorizedFired) return
+  unauthorizedFired = true
+  unauthorizedHandler()
+}
+
+function isFnOSLoginPage(response: AxiosResponse): boolean {
+  if (authMode !== 'fnos') return false
+  if (response.config?.responseType === 'blob') return false
+  const contentType = String(response.headers?.['content-type'] ?? '').toLowerCase()
+  return contentType.includes('text/html')
+}
+
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (isFnOSLoginPage(response)) {
+      triggerUnauthorized()
+      return Promise.reject(new Error('FNOS_AUTH_REQUIRED'))
+    }
+    return response
+  },
   (error: AxiosError) => {
-    if (error.response?.status === 401 && unauthorizedHandler) {
+    const status = error.response?.status
+    const authFailed = status === 401 || (authMode === 'fnos' && status === 403)
+    if (authFailed) {
       const url = String(error.config?.url || '')
       const isAuthEntry =
         url.includes('/auth/login') ||
         url.includes('/auth/app/login') ||
         url.includes('/auth/app/refresh') ||
         url.includes('/setup/admin')
-      if (!isAuthEntry && !unauthorizedFired) {
-        unauthorizedFired = true
-        unauthorizedHandler()
+      if (!isAuthEntry) {
+        triggerUnauthorized()
       }
     }
     return Promise.reject(error)

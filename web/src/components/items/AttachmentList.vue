@@ -112,7 +112,7 @@ import { Document } from '@element-plus/icons-vue'
 import { useI18n } from 'vue-i18n'
 import type { Attachment } from '@/api/types'
 import { attachmentContentUrl, itemsApi } from '@/api/items'
-import api, { errorMessage, isBearerMode } from '@/api/client'
+import api, { errorMessage, needsAuthenticatedAssetFetch } from '@/api/client'
 import { useAssetUrl } from '@/platform/asset-url'
 import MarkdownView from '@/components/markdown/MarkdownView.vue'
 import EmptyState from '@/components/base/EmptyState.vue'
@@ -232,7 +232,7 @@ async function openPreview(item: Attachment) {
   if (isImage(item) || isPdf(item)) return
   previewLoading.value = true
   try {
-    if (isBearerMode()) {
+    if (needsAuthenticatedAssetFetch()) {
       const response = await api.get<string>(contentUrl(item), { responseType: 'text' })
       previewText.value = response.data
     } else {
@@ -263,7 +263,7 @@ async function openReference(item: Attachment) {
 
 async function download(item: Attachment) {
   const url = attachmentContentUrl(props.workspaceId, props.classId, item.id, true)
-  if (!isBearerMode()) {
+  if (!needsAuthenticatedAssetFetch()) {
     const link = document.createElement('a')
     link.href = url
     link.download = item.name
