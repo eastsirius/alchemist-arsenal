@@ -12,6 +12,7 @@ export interface ServerProfile {
   kind: ServerKind
   baseUrl: string
   remoteUrl?: string
+  fnId?: string
   allowSelfSigned?: boolean
   usernameHint?: string
   lastUsedAt?: number
@@ -57,7 +58,8 @@ export function appLaunchUrl(baseUrl: string): string {
 }
 
 export function launchUrl(profile: ServerProfile, preferRemote = false): string {
-  const base = preferRemote && profile.remoteUrl ? profile.remoteUrl : profile.baseUrl
+  const remote = profileRemoteBase(profile)
+  const base = preferRemote && remote ? remote : profile.baseUrl
   return appLaunchUrl(base)
 }
 
@@ -80,6 +82,108 @@ export function gatewayBaseUrl(rawBase: string): string {
   return url.endsWith('/') ? url : `${url}/`
 }
 
+export const STANDARD_PROBE_TIMEOUT_MS = 15000
+export const FNOS_DIRECT_PROBE_TIMEOUT_MS = 5000
+export const FNOS_REMOTE_PROBE_TIMEOUT_MS = 15000
+
+const FNOS_HOST_SUFFIX = '.fnos.net'
+const FN_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/
+const ENDPOINT_CACHE_TTL_MS = 5 * 60 * 1000
+
+interface EndpointCacheEntry {
+  endpoint: FnOSEndpoint
+  at: number
+}
+
+const endpointCache = new Map<string, EndpointCacheEntry>()
+
+export function normalizeFnId(input: string): string {
+  let raw = input.trim().toLowerCase()
+  if (!raw) return ''
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)) {
+    try {
+      raw = new URL(raw).hostname.toLowerCase()
+    } catch {
+      throw new Error('请输入正确的 FN ID')
+    }
+  } else {
+    raw = raw.replace(/\/+$/, '')
+  }
+  if (raw.endsWith(FNOS_HOST_SUFFIX)) {
+    raw = raw.slice(0, -FNOS_HOST_SUFFIX.length)
+  }
+  if (!FN_ID_PATTERN.test(raw)) {
+    throw new Error('请输入正确的 FN ID')
+  }
+  return raw
+}
+
+export function fnIdToRemoteUrl(fnId?: string): string {
+  const normalized = fnId ? fnId.trim().toLowerCase() : ''
+  return normalized ? `https://${normalized}${FNOS_HOST_SUFFIX}` : ''
+}
+
+export function extractFnId(raw?: string): string {
+  if (!raw) return ''
+  let host = raw.trim().toLowerCase()
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(host)) {
+    try {
+      host = new URL(host).hostname.toLowerCase()
+    } catch {
+      return ''
+    }
+  } else {
+    host = host.replace(/\/+$/, '')
+  }
+  if (!host.endsWith(FNOS_HOST_SUFFIX)) return ''
+  const id = host.slice(0, -FNOS_HOST_SUFFIX.length)
+  return FN_ID_PATTERN.test(id) ? id : ''
+}
+
+export function profileRemoteBase(
+  profile: Pick<ServerProfile, 'remoteUrl' | 'fnId'>,
+): string | undefined {
+  if (profile.remoteUrl) return profile.remoteUrl
+  return fnIdToRemoteUrl(profile.fnId) || undefined
+}
+
+function endpointCacheKey(profile: ServerProfile): string {
+  return [
+    profile.id,
+    profile.baseUrl,
+    profileRemoteBase(profile) ?? '',
+    profile.allowSelfSigned ? '1' : '0',
+  ].join('|')
+}
+
+export function clearFnOSEndpointCache(profileId?: string) {
+  if (!profileId) {
+    endpointCache.clear()
+    return
+  }
+  const prefix = `${profileId}|`
+  for (const key of endpointCache.keys()) {
+    if (key.startsWith(prefix)) endpointCache.delete(key)
+  }
+}
+
+async function canReachFnOS(
+  baseUrl: string,
+  allowSelfSigned: boolean,
+  timeoutMs: number,
+): Promise<boolean> {
+  try {
+    const result = await native.probe(appLaunchUrl(baseUrl), timeoutMs)
+    return (
+      (result.status >= 200 && result.status < 400) ||
+      result.status === 401 ||
+      result.status === 403
+    )
+  } catch (error) {
+    return allowSelfSigned && /certificate|ssl/i.test(String(error))
+  }
+}
+
 export async function resolveFnOSEndpoint(profile: ServerProfile): Promise<FnOSEndpoint> {
   // 飞牛网关要求先建立 NAS 登录会话；直接打开应用路径会返回 invalid token。
   const build = (rawBase: string, lan: boolean): FnOSEndpoint => ({
@@ -88,24 +192,33 @@ export async function resolveFnOSEndpoint(profile: ServerProfile): Promise<FnOSE
     loginUrl: fnosLoginUrl(rawBase),
     lan,
   })
-  const lanEndpoint = build(profile.baseUrl, true)
-  if (!profile.remoteUrl) return lanEndpoint
-  try {
-    const result = await native.probe(launchUrl(profile), 3000)
-    if (
-      (result.status >= 200 && result.status < 400) ||
-      result.status === 401 ||
-      result.status === 403
-    ) {
-      return lanEndpoint
-    }
-  } catch (error) {
-    if (profile.allowSelfSigned && /certificate|ssl/i.test(String(error))) {
-      return lanEndpoint
-    }
-    /* 局域网不可达，使用远程地址 */
+  const remoteBase = profileRemoteBase(profile)
+  if (!remoteBase) return build(profile.baseUrl, true)
+
+  const key = endpointCacheKey(profile)
+  const cached = endpointCache.get(key)
+  if (cached && Date.now() - cached.at < ENDPOINT_CACHE_TTL_MS) {
+    return cached.endpoint
   }
-  return build(profile.remoteUrl, false)
+
+  const lanEndpoint = build(profile.baseUrl, true)
+  const remoteEndpoint = build(remoteBase, false)
+  const directPromise = canReachFnOS(
+    profile.baseUrl,
+    Boolean(profile.allowSelfSigned),
+    FNOS_DIRECT_PROBE_TIMEOUT_MS,
+  )
+  const remotePromise = canReachFnOS(remoteBase, false, FNOS_REMOTE_PROBE_TIMEOUT_MS)
+  const directOk = await directPromise
+  if (directOk) {
+    endpointCache.set(key, { endpoint: lanEndpoint, at: Date.now() })
+    return lanEndpoint
+  }
+  const remoteOk = await remotePromise
+  if (remoteOk) {
+    endpointCache.set(key, { endpoint: remoteEndpoint, at: Date.now() })
+  }
+  return remoteEndpoint
 }
 
 // preferredFnOSLoginUrl 选择飞牛登录入口：局域网可达时优先局域网，否则回退远程地址。
@@ -139,6 +252,7 @@ export async function clearFnOSCookies(profile: ServerProfile): Promise<void> {
   }
   addBase(profile.baseUrl)
   addBase(profile.remoteUrl)
+  addBase(fnIdToRemoteUrl(profile.fnId) || undefined)
   for (const url of urls) {
     try {
       await native.clearCookies(url)
@@ -148,22 +262,13 @@ export async function clearFnOSCookies(profile: ServerProfile): Promise<void> {
   }
 }
 
-export function detectKindFromUrl(raw: string): ServerKind | undefined {
-  try {
-    const host = new URL(raw).hostname.toLowerCase()
-    if (host === 'fnos.net' || host.endsWith('.fnos.net') || host.endsWith('.5ddd.com')) {
-      return 'fnos'
-    }
-  } catch {
-    /* ignore */
-  }
-  return undefined
-}
-
-export async function probeStandard(baseUrl: string): Promise<ProbeResult> {
+export async function probeStandard(
+  baseUrl: string,
+  timeoutMs = STANDARD_PROBE_TIMEOUT_MS,
+): Promise<ProbeResult> {
   const url = `${normalizeBaseUrl(baseUrl)}/api/v1/system/public-info`
   try {
-    const result = await native.probe(url, 8000)
+    const result = await native.probe(url, timeoutMs)
     if (result.status < 200 || result.status >= 300) {
       return { ok: false, status: result.status, message: `服务器返回 ${result.status}` }
     }
@@ -205,10 +310,14 @@ export async function probeStandard(baseUrl: string): Promise<ProbeResult> {
   }
 }
 
-export async function probeFnOS(baseUrl: string, allowSelfSigned = false): Promise<ProbeResult> {
+export async function probeFnOS(
+  baseUrl: string,
+  allowSelfSigned = false,
+  timeoutMs = FNOS_REMOTE_PROBE_TIMEOUT_MS,
+): Promise<ProbeResult> {
   const url = appLaunchUrl(baseUrl)
   try {
-    const result = await native.probe(url, 15000)
+    const result = await native.probe(url, timeoutMs)
     const status = result.status
     if (status >= 200 && status < 400) {
       return { ok: true, kind: 'fnos', mode: 'fnos', status }
@@ -233,33 +342,41 @@ export async function probeFnOS(baseUrl: string, allowSelfSigned = false): Promi
   }
 }
 
-export async function detectServer(
-  rawUrl: string,
-  remoteUrl?: string,
-): Promise<ProbeResult> {
-  const base = normalizeBaseUrl(rawUrl)
-  const standard = await probeStandard(base)
-  if (standard.ok) return standard
+export interface FnOSTestResult {
+  ok: boolean
+  directOk: boolean
+  remoteOk: boolean
+  directMessage?: string
+  remoteMessage?: string
+}
 
-  const fnos = await probeFnOS(base)
-  if (fnos.ok) return fnos
+export async function testFnOSConnection(input: {
+  baseUrl: string
+  remoteUrl?: string
+  allowSelfSigned?: boolean
+}): Promise<FnOSTestResult> {
+  const remoteBase = input.remoteUrl?.trim() || undefined
+  const directPromise = probeFnOS(
+    input.baseUrl,
+    Boolean(input.allowSelfSigned),
+    FNOS_DIRECT_PROBE_TIMEOUT_MS,
+  )
+  const remotePromise = remoteBase
+    ? probeFnOS(remoteBase, false, FNOS_REMOTE_PROBE_TIMEOUT_MS)
+    : Promise.resolve(null)
 
-  if (remoteUrl) {
-    try {
-      const remote = normalizeBaseUrl(remoteUrl)
-      const remoteStandard = await probeStandard(remote)
-      if (remoteStandard.ok) return remoteStandard
-      const remoteFnOS = await probeFnOS(remote)
-      if (remoteFnOS.ok) return remoteFnOS
-    } catch {
-      /* ignore invalid remote */
-    }
+  const direct = await directPromise
+  if (direct.ok) {
+    return { ok: true, directOk: true, remoteOk: false, directMessage: direct.message }
   }
-
+  const remote = await remotePromise
+  const remoteOk = Boolean(remote?.ok)
   return {
-    ok: false,
-    status: standard.status,
-    message: standard.message || fnos.message || '无法识别服务器类型',
+    ok: remoteOk,
+    directOk: false,
+    remoteOk,
+    directMessage: direct.message,
+    remoteMessage: remote?.message,
   }
 }
 

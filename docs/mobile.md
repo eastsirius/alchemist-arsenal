@@ -69,12 +69,14 @@ export ANDROID_KEY_PASSWORD=...
 
 添加服务器：
 
-1. 输入名称与地址。
-2. 类型可选「自动识别 / 标准部署 / 飞牛部署」。
+1. 输入名称，并手动选择部署类型：「标准部署 / 飞牛部署」。
+2. 填写连接参数：
+   - 标准部署：填写服务器地址。
+   - 飞牛部署：填写直连地址，可选填写 FN ID（如 `abcd1234`，自动生成 `https://abcd1234.fnos.net`）。
 3. 点击「测试连接」：
-   - 标准部署：请求 `GET /api/v1/system/public-info`，校验 `app == "alchemist-arsenal"`。
-   - 飞牛部署：请求 `/app/alchemist-arsenal/`，接受登录跳转与 401/403。
-4. 保存后可连接。
+   - 标准部署：请求 `GET /api/v1/system/public-info`，校验 `app == "alchemist-arsenal"`，超时 15 秒。
+   - 飞牛部署：并行探测直连地址（5 秒）与 fnos.net（15 秒）；直连可用立即返回，直连不可达时使用 fnos.net。
+4. 保存后可连接。飞牛部署进入/切换服务器的端点解析结果缓存 5 分钟。
 
 ### 2.3 标准部署登录
 
@@ -100,9 +102,9 @@ Android APP 中飞牛部署与标准部署一样，使用 Capacitor 主 WebView 
 主 WebView 配置了 `CapacitorHttp`，API 请求由原生 HTTP 发出，并通过 `CapacitorCookieManager` 自动携带登录 WebView 建立的飞牛 Cookie；网关注入 `X-Trim-*` 身份完成认证。飞牛登录态依赖网关 Cookie 有效期：持久 Cookie 可在 APP 冷启动后自动恢复，会话 Cookie 失效后需重新登录。直接打开 `/app/alchemist-arsenal/` 时，未建立 NAS 会话会被网关返回 `invalid token`。服务器可同时保存：
 
 - 局域网地址：`http://192.168.1.10:5666`
-- 远程地址：`https://<FNID>.fnos.net`
+- 远程地址（FN ID）：输入 `abcd1234` 对应 `https://abcd1234.fnos.net`
 
-连接时优先探测局域网，不可达再使用远程地址。远程地址也支持直接填写完整应用地址。
+连接时优先直连，直连不可达再使用 fnos.net。FN ID 输入兼容粘贴完整 `*.fnos.net` 地址。
 
 FN Connect 说明：
 
@@ -205,7 +207,8 @@ Android APP（标准部署与飞牛部署模式）支持连接得力 Q1A 蓝牙�
 
 ## 四、验收清单
 
-- [ ] 添加标准部署服务器，测试连接并自动识别类型
+- [ ] 手动选择标准部署/飞牛部署，测试连接与 FN ID 输入正常
+- [ ] 飞牛部署优先直连，直连不可达时回退 fnos.net
 - [ ] 初始化 admin 后自动登录并进入工作空间
 - [ ] 关闭 APP 后重新打开，自动恢复登录
 - [ ] 添加飞牛部署服务器（局域网 + fnos.net），内嵌 WebView 可登录

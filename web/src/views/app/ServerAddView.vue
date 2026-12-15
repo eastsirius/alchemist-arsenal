@@ -17,31 +17,34 @@
 
       <el-form-item :label="t('server.kind')">
         <el-radio-group v-model="form.kind" class="kind-group">
-          <el-radio-button value="auto">{{ t('server.kindAuto') }}</el-radio-button>
           <el-radio-button value="standalone">{{ t('server.kindStandalone') }}</el-radio-button>
           <el-radio-button value="fnos">{{ t('server.kindFnos') }}</el-radio-button>
         </el-radio-group>
       </el-form-item>
 
-      <el-form-item :label="t('server.baseUrl')">
+      <el-form-item :label="form.kind === 'fnos' ? t('server.directUrl') : t('server.baseUrl')">
         <el-input
           v-model="form.baseUrl"
-          :placeholder="t('server.baseUrlPlaceholder')"
+          :placeholder="
+            form.kind === 'fnos'
+              ? t('server.directUrlPlaceholder')
+              : t('server.baseUrlPlaceholder')
+          "
           inputmode="url"
           autocomplete="off"
         />
       </el-form-item>
 
-      <el-form-item v-if="form.kind !== 'standalone'" :label="t('server.remoteUrl')">
+      <el-form-item v-if="form.kind === 'fnos'" :label="t('server.fnId')">
         <el-input
-          v-model="form.remoteUrl"
-          :placeholder="t('server.remoteUrlPlaceholder')"
-          inputmode="url"
+          v-model="form.fnId"
+          :placeholder="t('server.fnIdPlaceholder')"
           autocomplete="off"
         />
+        <p class="fn-id-hint">{{ t('server.fnIdHint') }}</p>
       </el-form-item>
 
-      <el-form-item v-if="form.kind !== 'standalone'" class="self-signed-item">
+      <el-form-item v-if="form.kind === 'fnos'" class="self-signed-item">
         <el-checkbox v-model="form.allowSelfSigned">{{ t('server.allowSelfSigned') }}</el-checkbox>
       </el-form-item>
 
@@ -49,7 +52,7 @@
         <el-button text :loading="testing" @click="test">
           {{ testing ? t('server.testing') : t('server.test') }}
         </el-button>
-        <span v-if="form.kind !== 'standalone'" class="probe-hint">{{ t('server.fnosHint') }}</span>
+        <span v-if="form.kind === 'fnos'" class="probe-hint">{{ t('server.fnosHint') }}</span>
       </div>
 
       <el-alert
@@ -87,10 +90,11 @@ import AuthShell from '@/components/app/AuthShell.vue'
 import UpdateDialog from '@/components/app/UpdateDialog.vue'
 import { useServerStore } from '@/stores/server'
 import {
-  detectServer,
+  fnIdToRemoteUrl,
   normalizeBaseUrl,
-  probeFnOS,
+  normalizeFnId,
   probeStandard,
+  testFnOSConnection,
   type ServerKind,
 } from '@/connection/servers'
 
@@ -108,9 +112,9 @@ const hasServers = computed(() => server.profiles.length > 0)
 
 const form = reactive({
   name: '',
-  kind: 'auto' as 'auto' | ServerKind,
+  kind: 'standalone' as ServerKind,
   baseUrl: '',
-  remoteUrl: '',
+  fnId: '',
   allowSelfSigned: false,
 })
 
@@ -118,36 +122,69 @@ onMounted(async () => {
   if (!server.ready) await server.init()
 })
 
-async function test(): Promise<ServerKind | null> {
+async function test(): Promise<boolean> {
   if (!form.baseUrl.trim()) {
     ElMessage.warning(t('server.typeRequired'))
-    return null
+    return false
   }
   testing.value = true
   probeMessage.value = ''
   try {
-    let result
-    if (form.kind === 'standalone') {
-      result = await probeStandard(form.baseUrl)
-    } else if (form.kind === 'fnos') {
-      result = await probeFnOS(form.baseUrl, form.allowSelfSigned)
-    } else {
-      result = await detectServer(form.baseUrl, form.remoteUrl || undefined)
+    let baseUrl: string
+    try {
+      baseUrl = normalizeBaseUrl(form.baseUrl)
+    } catch (err) {
+      probeOk.value = false
+      probeMessage.value = err instanceof Error ? err.message : t('server.typeRequired')
+      return false
     }
+
+    if (form.kind === 'standalone') {
+      const result = await probeStandard(baseUrl)
+      if (result.ok && result.kind === 'fnos') {
+        probeOk.value = false
+        probeMessage.value = t('server.kindMismatchFnos')
+        return false
+      }
+      probeOk.value = result.ok
+      if (result.ok) {
+        probeMessage.value = t('server.detected', { kind: t('server.kindStandalone') })
+        if (!form.name.trim() && result.serverName) form.name = result.serverName
+        return true
+      }
+      probeMessage.value = result.message || t('server.unreachable')
+      return false
+    }
+
+    let remoteUrl: string | undefined
+    if (form.fnId.trim()) {
+      try {
+        remoteUrl = fnIdToRemoteUrl(normalizeFnId(form.fnId))
+      } catch (err) {
+        probeOk.value = false
+        probeMessage.value = err instanceof Error ? err.message : '请输入正确的 FN ID'
+        return false
+      }
+    }
+    const result = await testFnOSConnection({
+      baseUrl,
+      remoteUrl,
+      allowSelfSigned: form.allowSelfSigned,
+    })
     probeOk.value = result.ok
     if (result.ok) {
-      const kind = result.kind === 'fnos' ? t('server.kindFnos') : t('server.kindStandalone')
-      probeMessage.value = t('server.detected', { kind })
-      if (result.kind && form.kind === 'auto') form.kind = result.kind
-      if (!form.name.trim() && result.serverName) form.name = result.serverName
-      return result.kind ?? null
+      probeMessage.value = result.directOk ? t('server.fnosDirectOk') : t('server.fnosRemoteOk')
+      return true
     }
-    probeMessage.value = result.message || t('server.unreachable')
-    return null
+    probeMessage.value =
+      result.remoteMessage ||
+      result.directMessage ||
+      t('server.unreachable')
+    return false
   } catch (err) {
     probeOk.value = false
     probeMessage.value = err instanceof Error ? err.message : t('server.unreachable')
-    return null
+    return false
   } finally {
     testing.value = false
   }
@@ -159,9 +196,14 @@ async function save() {
     return
   }
   let baseUrl: string
+  let fnId = ''
+  let remoteUrl: string | undefined
   try {
     baseUrl = normalizeBaseUrl(form.baseUrl)
-    if (form.remoteUrl.trim()) normalizeBaseUrl(form.remoteUrl)
+    if (form.kind === 'fnos' && form.fnId.trim()) {
+      fnId = normalizeFnId(form.fnId)
+      remoteUrl = fnIdToRemoteUrl(fnId)
+    }
   } catch (err) {
     ElMessage.error(err instanceof Error ? err.message : t('server.typeRequired'))
     return
@@ -169,24 +211,14 @@ async function save() {
 
   saving.value = true
   try {
-    let kind: ServerKind
-    if (form.kind === 'auto') {
-      const detected = await test()
-      if (!detected) {
-        ElMessage.error(probeMessage.value || t('server.unreachable'))
-        return
-      }
-      kind = detected
-    } else {
-      kind = form.kind
-    }
-
+    const kind = form.kind
     const fromOnboarding = server.profiles.length === 0
     const profile = await server.addServer({
       name: form.name.trim(),
       kind,
       baseUrl,
-      remoteUrl: form.remoteUrl.trim() || undefined,
+      remoteUrl,
+      fnId: fnId || undefined,
       allowSelfSigned: form.allowSelfSigned,
     })
     await server.setActive(profile.id)
@@ -274,6 +306,14 @@ function goBack() {
   width: 100%;
   padding-left: 8px;
   padding-right: 8px;
+}
+
+.fn-id-hint {
+  width: 100%;
+  margin: 4px 0 0;
+  color: var(--text-3);
+  font-size: 11px;
+  line-height: 1.6;
 }
 
 .self-signed-item {

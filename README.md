@@ -141,8 +141,8 @@ export ANDROID_KEY_PASSWORD=...
 
 APP 内可添加多个服务器：
 
-- **标准部署**：输入地址后自动识别，使用账号密码换取 Bearer 令牌
-- **飞牛部署**：输入局域网地址与可选的 `https://<FNID>.fnos.net` 远程地址，登录飞牛后在 APP 主 WebView 中打开
+- **标准部署**：手动选择部署类型并填写服务器地址，使用账号密码换取 Bearer 令牌
+- **飞牛部署**：手动选择部署类型，填写直连地址与可选 FN ID（自动生成 `https://<FNID>.fnos.net`），优先直连，登录飞牛后在 APP 主 WebView 中打开
 
 服务器管理、远程访问与内置浏览器说明见 [移动端说明](docs/mobile.md)。
 

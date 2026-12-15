@@ -90,7 +90,13 @@ import { ArrowLeft, Moon, Plus, Sunny } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { useServerStore } from '@/stores/server'
 import { useThemeStore } from '@/stores/theme'
-import { clearFnOSCookies, detectServer, type ServerProfile } from '@/connection/servers'
+import {
+  clearFnOSCookies,
+  probeStandard,
+  profileRemoteBase,
+  testFnOSConnection,
+  type ServerProfile,
+} from '@/connection/servers'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -171,13 +177,30 @@ async function connect(profile: ServerProfile) {
 async function test(profile: ServerProfile) {
   testingId.value = profile.id
   try {
-    const result = await detectServer(profile.baseUrl, profile.remoteUrl)
-    if (result.ok) {
-      const kind = result.kind === 'fnos' ? t('server.kindFnos') : t('server.kindStandalone')
-      ElMessage.success(t('server.detected', { kind }))
-      if (result.kind && result.kind !== profile.kind) {
-        await server.updateServer(profile.id, { kind: result.kind })
+    if (profile.kind === 'fnos') {
+      const result = await testFnOSConnection({
+        baseUrl: profile.baseUrl,
+        remoteUrl: profileRemoteBase(profile),
+        allowSelfSigned: profile.allowSelfSigned,
+      })
+      if (result.ok) {
+        ElMessage.success(
+          result.directOk ? t('server.fnosDirectOk') : t('server.fnosRemoteOk'),
+        )
+      } else {
+        ElMessage.error(result.remoteMessage || result.directMessage || t('server.unreachable'))
       }
+      return
+    }
+    const result = await probeStandard(profile.baseUrl)
+    if (result.ok && result.kind === 'fnos') {
+      ElMessage.error(t('server.kindMismatchFnos'))
+      return
+    }
+    if (result.ok) {
+      ElMessage.success(
+        t('server.detected', { kind: t('server.kindStandalone') }),
+      )
     } else {
       ElMessage.error(result.message || t('server.unreachable'))
     }

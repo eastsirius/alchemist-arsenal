@@ -4,6 +4,8 @@ import api, { configureApi, resetApi } from '@/api/client'
 import { clearAssetCache } from '@/platform/asset-url'
 import {
   clearFnOSCookies,
+  clearFnOSEndpointCache,
+  fnIdToRemoteUrl,
   normalizeBaseUrl,
   newServerId,
   resolveFnOSEndpoint,
@@ -120,12 +122,19 @@ export const useServerStore = defineStore('server', {
     },
 
     async addServer(input: Omit<ServerProfile, 'id'> & { id?: string }) {
+      const fnId = input.fnId?.trim() || undefined
+      const remoteUrl = input.remoteUrl
+        ? normalizeBaseUrl(input.remoteUrl)
+        : fnId
+          ? fnIdToRemoteUrl(fnId)
+          : undefined
       const profile: ServerProfile = {
         id: input.id || newServerId(),
         name: input.name.trim(),
         kind: input.kind,
         baseUrl: normalizeBaseUrl(input.baseUrl),
-        remoteUrl: input.remoteUrl ? normalizeBaseUrl(input.remoteUrl) : undefined,
+        remoteUrl,
+        fnId,
         allowSelfSigned: input.allowSelfSigned ?? false,
         usernameHint: input.usernameHint,
         lastUsedAt: input.lastUsedAt,
@@ -144,8 +153,16 @@ export const useServerStore = defineStore('server', {
         id,
       }
       if (patch.baseUrl) next.baseUrl = normalizeBaseUrl(patch.baseUrl)
-      if (patch.remoteUrl) next.remoteUrl = normalizeBaseUrl(patch.remoteUrl)
+      if ('fnId' in patch) {
+        next.fnId = patch.fnId?.trim() || undefined
+      }
+      if ('remoteUrl' in patch) {
+        next.remoteUrl = patch.remoteUrl ? normalizeBaseUrl(patch.remoteUrl) : undefined
+      } else if ('fnId' in patch) {
+        next.remoteUrl = next.fnId ? fnIdToRemoteUrl(next.fnId) : undefined
+      }
       this.profiles[index] = next
+      clearFnOSEndpointCache(id)
       await this.persistProfiles()
       if (id === this.activeId) {
         await this.configureActive()
@@ -155,6 +172,7 @@ export const useServerStore = defineStore('server', {
 
     async removeServer(id: string) {
       const wasActive = id === this.activeId
+      clearFnOSEndpointCache(id)
       this.profiles = this.profiles.filter((item) => item.id !== id)
       await this.clearStoredToken(id)
       await this.persistProfiles()
@@ -228,6 +246,12 @@ export const useServerStore = defineStore('server', {
           void this.handleUnauthorized()
         },
       })
+    },
+
+    async refreshFnOSEndpoint() {
+      if (this.activeServer?.kind !== 'fnos') return
+      clearFnOSEndpointCache(this.activeId ?? undefined)
+      await this.configureActive()
     },
 
     async applyTrustedHosts(hosts: string[]) {

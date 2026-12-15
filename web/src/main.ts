@@ -99,6 +99,7 @@ async function bootstrap() {
 
     void native.onResume(async () => {
       if (server.activeKind === 'fnos' && server.activeId) {
+        await server.refreshFnOSEndpoint()
         const ok = await server.checkFnOSSession()
         if (!ok && router.currentRoute.value.name !== 'server-open') {
           await router.replace({
