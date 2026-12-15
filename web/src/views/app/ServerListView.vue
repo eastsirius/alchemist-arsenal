@@ -92,6 +92,7 @@ import { useServerStore } from '@/stores/server'
 import { useThemeStore } from '@/stores/theme'
 import {
   clearFnOSCookies,
+  httpsHost,
   probeStandard,
   profileRemoteBase,
   testFnOSConnection,
@@ -177,6 +178,11 @@ async function connect(profile: ServerProfile) {
 async function test(profile: ServerProfile) {
   testingId.value = profile.id
   try {
+    const testHost = httpsHost(profile.baseUrl) || null
+    await server.setTemporaryTrustedHost(
+      profile.allowSelfSigned ? testHost : null,
+      testHost,
+    )
     if (profile.kind === 'fnos') {
       const result = await testFnOSConnection({
         baseUrl: profile.baseUrl,
@@ -205,6 +211,7 @@ async function test(profile: ServerProfile) {
       ElMessage.error(result.message || t('server.unreachable'))
     }
   } finally {
+    await server.clearTemporaryTrustedHost()
     testingId.value = ''
   }
 }

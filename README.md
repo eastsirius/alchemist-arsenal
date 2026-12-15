@@ -2,7 +2,7 @@
 
 一款支持多用户、多军火库（工作空间）分享的物品管理应用。可以作为飞牛 fnOS 应用安装，也可以作为标准 B/S 平台通过 Docker 部署，并提供 Android APP 连接标准部署或飞牛部署服务器。
 
-- 应用版本：`0.2.1-0`
+- 应用版本：`0.2.1-1`
 - 代码项目名：`alchemist-arsenal`
 - 当前状态：标签、容器、物品管理、权限与军火库管理均已实现；已支持飞牛桌面/飞牛 APP 内嵌/独立 Web/Android APP 四种形态
 
@@ -85,7 +85,7 @@ docker compose --env-file deploy/bs/.env -f deploy/bs/docker-compose.yaml up -d
 
 使用独立版 Compose 时，可将 `docker compose` 替换为 `docker-compose`。
 
-镜像名称通过 `ARSENAL_IMAGE` 指定，默认 `ghcr.io/eastsirius/alchemist-arsenal:0.2.1-0`；配置项见 `deploy/bs/.env.example`。
+镜像名称通过 `ARSENAL_IMAGE` 指定，默认 `ghcr.io/eastsirius/alchemist-arsenal:0.2.1-1`；配置项见 `deploy/bs/.env.example`。
 
 需要 PostgreSQL + RustFS 独立组件部署时，使用 `deploy/bs/docker-compose.rustfs.yaml`，配套配置见 `deploy/bs/.env.rustfs.example`。
 
@@ -106,13 +106,13 @@ docker compose --env-file deploy/bs/.env -f deploy/bs/docker-compose.yaml up -d
 3. 在飞牛设备上加载镜像并安装：
 
 ```bash
-docker load -i alchemist-arsenal-0.2.1-0.tar
-appcenter-cli install-fpk alchemist-arsenal-0.2.1-0.fpk
+docker load -i alchemist-arsenal-0.2.1-1.tar
+appcenter-cli install-fpk alchemist-arsenal-0.2.1-1.fpk
 ```
 
 应用通过飞牛统一网关访问，入口为 `/app/alchemist-arsenal`。网关会透传 `X-Trim-Userid`、`X-Trim-Username`、`X-Trim-Isadmin` 请求头，应用据此关联飞牛用户。
 
-> 镜像地址为 `ghcr.io/eastsirius/alchemist-arsenal`，版本标签 `0.2.1-0`。构建后可执行 `docker push ghcr.io/eastsirius/alchemist-arsenal:0.2.1-0` 发布（需先 `docker login ghcr.io`）。
+> 镜像地址为 `ghcr.io/eastsirius/alchemist-arsenal`，版本标签 `0.2.1-1`。构建后可执行 `docker push ghcr.io/eastsirius/alchemist-arsenal:0.2.1-1` 发布（需先 `docker login ghcr.io`）。
 
 ### 3. Android APP
 
@@ -137,11 +137,11 @@ export ANDROID_KEY_PASSWORD=...
 ./scripts/build-android.sh
 ```
 
-产物位于 `dist/alchemist-arsenal-0.2.1-0-debug.apk`（release 无 `-debug` 后缀）。
+产物位于 `dist/alchemist-arsenal-0.2.1-1-debug.apk`（release 无 `-debug` 后缀）。
 
 APP 内可添加多个服务器：
 
-- **标准部署**：手动选择部署类型并填写服务器地址，使用账号密码换取 Bearer 令牌
+- **标准部署**：手动选择部署类型并填写服务器地址（支持 HTTP/HTTPS 与按服务器开启自签名证书），使用账号密码换取 Bearer 令牌
 - **飞牛部署**：手动选择部署类型，填写直连地址与可选 FN ID（自动生成 `https://<FNID>.fnos.net`），优先直连，登录飞牛后在 APP 主 WebView 中打开
 
 服务器管理、远程访问与内置浏览器说明见 [移动端说明](docs/mobile.md)。
@@ -172,7 +172,7 @@ APP 内可添加多个服务器：
 
 ## 版本说明
 
-应用版本为 `0.2.1-0`，符合飞牛 `fnpack` 的 `x.y.z[-整数]` 格式。`VERSION`、`web/package.json` 与 `deploy/fnos/manifest` 保持一致，可用 `scripts/check-version.sh` 校验。
+应用版本为 `0.2.1-1`，符合飞牛 `fnpack` 的 `x.y.z[-整数]` 格式。`VERSION`、`web/package.json` 与 `deploy/fnos/manifest` 保持一致，可用 `scripts/check-version.sh` 校验。
 
 ## 测试
 

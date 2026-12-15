@@ -159,7 +159,7 @@ export const native: NativeBridge = {
   async clearCookies(url) {
     await FnOSBrowser.clearCookies({ url })
   },
-  async setFnOSTrustedHosts(hosts) {
+  async setTrustedHosts(hosts) {
     await FnOSSession.setTrustedHosts({ hosts })
   },
 

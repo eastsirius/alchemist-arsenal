@@ -21,9 +21,9 @@ import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
 
 /**
- * 飞牛 APP 主 WebView 会话辅助：
+ * Android APP 会话与网络信任辅助：
  * - 刷新 WebView Cookie 存储，确保登录 WebView 建立的 Cookie 可被原生 HTTP 读取
- * - 按主机白名单放行自签名证书（仅服务器开启“允许自签名证书”且为局域网地址时）
+ * - 按主机白名单放行自签名证书（标准部署 HTTPS 或飞牛部署局域网开启“允许自签名证书”时）
  */
 @CapacitorPlugin(name = "FnOSSession")
 public class FnOSSessionPlugin extends Plugin {

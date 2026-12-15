@@ -61,7 +61,7 @@ export const native: NativeBridge = {
     return () => {}
   },
   async clearCookies() {},
-  async setFnOSTrustedHosts() {},
+  async setTrustedHosts() {},
 
   async onBackButton() {
     return () => {}

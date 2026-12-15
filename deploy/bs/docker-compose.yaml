@@ -1,6 +1,6 @@
 services:
   alchemist-arsenal:
-    image: "${ARSENAL_IMAGE:-ghcr.io/eastsirius/alchemist-arsenal:0.2.1-0}"
+    image: "${ARSENAL_IMAGE:-ghcr.io/eastsirius/alchemist-arsenal:0.2.1-1}"
     container_name: alchemist-arsenal
     restart: unless-stopped
     ports:

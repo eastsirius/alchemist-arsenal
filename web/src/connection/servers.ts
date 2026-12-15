@@ -46,6 +46,16 @@ export function normalizeBaseUrl(input: string): string {
   return `${parsed.origin}${pathname === '/' ? '' : pathname}`
 }
 
+export function httpsHost(rawUrl?: string): string {
+  if (!rawUrl || !rawUrl.trim()) return ''
+  try {
+    const parsed = new URL(rawUrl.trim())
+    return parsed.protocol === 'https:' ? parsed.hostname : ''
+  } catch {
+    return ''
+  }
+}
+
 export function appLaunchUrl(baseUrl: string): string {
   const normalized = normalizeBaseUrl(baseUrl)
   if (normalized.endsWith(GATEWAY_PATH)) {

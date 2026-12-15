@@ -6,6 +6,7 @@ import {
   clearFnOSCookies,
   clearFnOSEndpointCache,
   fnIdToRemoteUrl,
+  httpsHost,
   normalizeBaseUrl,
   newServerId,
   resolveFnOSEndpoint,
@@ -38,6 +39,9 @@ export const useServerStore = defineStore('server', {
     ready: false,
     busy: false,
     fnosEndpoint: null as FnOSEndpoint | null,
+    trustedHosts: [] as string[],
+    temporaryTrustedHosts: [] as string[],
+    excludedTrustedHosts: [] as string[],
   }),
   getters: {
     activeServer(state): ServerProfile | null {
@@ -195,6 +199,8 @@ export const useServerStore = defineStore('server', {
       await this.persistProfiles()
       await this.persistActive()
       await this.loadToken(id)
+      this.temporaryTrustedHosts = []
+      this.excludedTrustedHosts = []
       await this.configureActive()
       resetSessionStores()
     },
@@ -218,13 +224,10 @@ export const useServerStore = defineStore('server', {
           resetApi()
           return
         }
-        let trustedHosts: string[] = []
+        const trustedHosts: string[] = []
         if (profile.allowSelfSigned && this.fnosEndpoint.lan) {
-          try {
-            trustedHosts = [new URL(this.fnosEndpoint.originBase).hostname]
-          } catch {
-            trustedHosts = []
-          }
+          const host = httpsHost(this.fnosEndpoint.originBase)
+          if (host) trustedHosts.push(host)
         }
         await this.applyTrustedHosts(trustedHosts)
         configureApi({
@@ -237,7 +240,12 @@ export const useServerStore = defineStore('server', {
         return
       }
       this.fnosEndpoint = null
-      await this.applyTrustedHosts([])
+      const standardHosts: string[] = []
+      if (profile.allowSelfSigned) {
+        const host = httpsHost(profile.baseUrl)
+        if (host) standardHosts.push(host)
+      }
+      await this.applyTrustedHosts(standardHosts)
       configureApi({
         baseUrl: `${profile.baseUrl}/api/v1`,
         mode: 'bearer',
@@ -255,11 +263,34 @@ export const useServerStore = defineStore('server', {
     },
 
     async applyTrustedHosts(hosts: string[]) {
+      this.trustedHosts = hosts.filter(Boolean)
+      await this.syncTrustedHosts()
+    },
+
+    async syncTrustedHosts() {
+      const baseHosts = this.trustedHosts.filter(
+        (host) => !this.excludedTrustedHosts.includes(host),
+      )
+      const hosts = Array.from(
+        new Set([...baseHosts, ...this.temporaryTrustedHosts].filter(Boolean)),
+      )
       try {
-        await native.setFnOSTrustedHosts(hosts)
+        await native.setTrustedHosts(hosts)
       } catch {
         /* optional on older clients */
       }
+    },
+
+    async setTemporaryTrustedHost(host?: string | null, excludedHost?: string | null) {
+      this.temporaryTrustedHosts = host ? [host] : []
+      this.excludedTrustedHosts = excludedHost ? [excludedHost] : []
+      await this.syncTrustedHosts()
+    },
+
+    async clearTemporaryTrustedHost() {
+      this.temporaryTrustedHosts = []
+      this.excludedTrustedHosts = []
+      await this.syncTrustedHosts()
     },
 
     async checkFnOSSession(): Promise<boolean> {

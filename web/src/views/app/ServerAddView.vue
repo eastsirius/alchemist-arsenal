@@ -33,6 +33,7 @@
           inputmode="url"
           autocomplete="off"
         />
+        <p class="fn-id-hint">{{ t('server.baseUrlHint') }}</p>
       </el-form-item>
 
       <el-form-item v-if="form.kind === 'fnos'" :label="t('server.fnId')">
@@ -44,8 +45,11 @@
         <p class="fn-id-hint">{{ t('server.fnIdHint') }}</p>
       </el-form-item>
 
-      <el-form-item v-if="form.kind === 'fnos'" class="self-signed-item">
-        <el-checkbox v-model="form.allowSelfSigned">{{ t('server.allowSelfSigned') }}</el-checkbox>
+      <el-form-item class="self-signed-item">
+        <el-checkbox v-model="form.allowSelfSigned" :disabled="!httpsEnabled">
+          {{ t('server.allowSelfSigned') }}
+        </el-checkbox>
+        <p class="fn-id-hint">{{ t('server.selfSignedHint') }}</p>
       </el-form-item>
 
       <div class="probe-row">
@@ -81,7 +85,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useI18n } from 'vue-i18n'
@@ -91,6 +95,7 @@ import UpdateDialog from '@/components/app/UpdateDialog.vue'
 import { useServerStore } from '@/stores/server'
 import {
   fnIdToRemoteUrl,
+  httpsHost,
   normalizeBaseUrl,
   normalizeFnId,
   probeStandard,
@@ -118,8 +123,14 @@ const form = reactive({
   allowSelfSigned: false,
 })
 
+const httpsEnabled = computed(() => Boolean(httpsHost(form.baseUrl)))
+
 onMounted(async () => {
   if (!server.ready) await server.init()
+})
+
+onBeforeUnmount(() => {
+  void server.clearTemporaryTrustedHost()
 })
 
 async function test(): Promise<boolean> {
@@ -138,6 +149,12 @@ async function test(): Promise<boolean> {
       probeMessage.value = err instanceof Error ? err.message : t('server.typeRequired')
       return false
     }
+
+    const testHost = httpsHost(baseUrl) || null
+    await server.setTemporaryTrustedHost(
+      form.allowSelfSigned ? testHost : null,
+      testHost,
+    )
 
     if (form.kind === 'standalone') {
       const result = await probeStandard(baseUrl)
@@ -186,6 +203,7 @@ async function test(): Promise<boolean> {
     probeMessage.value = err instanceof Error ? err.message : t('server.unreachable')
     return false
   } finally {
+    await server.clearTemporaryTrustedHost()
     testing.value = false
   }
 }
