@@ -45,13 +45,6 @@
         <el-button v-if="itemClass.status !== 'deprecated'" size="small" @click="emit('edit', itemClass)">
           {{ t('common.edit') }}
         </el-button>
-        <el-button size="small" :loading="previewUploading" @click="pickPreview">
-          {{ itemClass.has_preview ? t('itemClass.replacePreview') : t('itemClass.uploadPreview') }}
-        </el-button>
-        <el-button v-if="itemClass.has_preview" size="small" @click="removePreview">
-          {{ t('itemClass.deletePreview') }}
-        </el-button>
-        <input ref="previewInput" type="file" accept="image/png,image/jpeg,image/webp" hidden @change="onPreviewChange" />
         <el-button
           v-if="itemClass.status !== 'deprecated'"
           size="small"
@@ -125,8 +118,6 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const itemClass = ref<ItemClass | null>(null)
 const loading = ref(false)
-const previewUploading = ref(false)
-const previewInput = ref<HTMLInputElement | null>(null)
 const logToken = ref(0)
 
 async function onAttachmentsChanged() {
@@ -157,56 +148,6 @@ watch(
     if (props.modelValue && props.classId) load()
   },
 )
-
-function pickPreview() {
-  previewInput.value?.click()
-}
-
-async function onPreviewChange(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  input.value = ''
-  if (!file) return
-  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-    ElMessage.error(t('errors.item_preview_invalid'))
-    return
-  }
-  if (file.size > 2 * 1024 * 1024) {
-    ElMessage.error(t('errors.item_preview_too_large'))
-    return
-  }
-  previewUploading.value = true
-  try {
-    await itemsApi.uploadPreview(props.workspaceId, props.classId!, file)
-    ElMessage.success(t('itemClass.previewUploaded'))
-    await load()
-    logToken.value++
-    emit('changed')
-  } catch (err) {
-    ElMessage.error(errorMessage(err))
-  } finally {
-    previewUploading.value = false
-  }
-}
-
-async function removePreview() {
-  try {
-    await ElMessageBox.confirm(t('itemClass.deletePreviewConfirm'), t('common.delete'), {
-      type: 'warning',
-    })
-  } catch {
-    return
-  }
-  try {
-    await itemsApi.deletePreview(props.workspaceId, props.classId!)
-    ElMessage.success(t('itemClass.previewDeleted'))
-    await load()
-    logToken.value++
-    emit('changed')
-  } catch (err) {
-    ElMessage.error(errorMessage(err))
-  }
-}
 
 async function deprecateClass() {
   let remark = ''

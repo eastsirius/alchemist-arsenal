@@ -32,58 +32,69 @@
       </template>
 
       <template v-else>
-        <el-row :gutter="12">
-          <el-col :xs="24" :sm="14">
-            <el-form-item :label="t('itemClass.name')" prop="name">
-              <el-input
-                v-model="form.name"
-                maxlength="128"
-                show-word-limit
-                :placeholder="t('itemClass.namePlaceholder')"
-              />
+        <div class="class-top">
+          <ItemClassPreviewPicker
+            class="class-preview-picker"
+            :pending-url="pendingPreviewUrl"
+            :disabled="saving"
+            @select="onPreviewSelected"
+            @remove="clearPendingPreview"
+          />
+          <div class="class-fields">
+            <el-row :gutter="12">
+              <el-col :xs="24" :sm="12">
+                <el-form-item :label="t('itemClass.name')" prop="name">
+                  <el-input
+                    v-model="form.name"
+                    maxlength="128"
+                    show-word-limit
+                    :placeholder="t('itemClass.namePlaceholder')"
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :xs="12" :sm="6">
+                <el-form-item :label="t('itemClass.price')">
+                  <el-input-number
+                    v-model="form.priceYuan"
+                    :precision="2"
+                    :min="0"
+                    controls-position="right"
+                    style="width: 100%"
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :xs="12" :sm="6">
+                <el-form-item :label="t('itemClass.status')">
+                  <el-select v-model="form.status" style="width: 100%">
+                    <el-option :value="'normal'" :label="t('item.status.class.normal')" />
+                    <el-option :value="'out_of_stock'" :label="t('item.status.class.out_of_stock')" />
+                  </el-select>
+                </el-form-item>
+              </el-col>
+            </el-row>
+
+            <el-form-item :label="t('itemClass.description')">
+              <el-input v-model="form.description" maxlength="1024" />
             </el-form-item>
-          </el-col>
-          <el-col :xs="12" :sm="6">
-            <el-form-item :label="t('itemClass.price')">
-              <el-input-number
-                v-model="form.priceYuan"
-                :precision="2"
-                :min="0"
-                controls-position="right"
-                style="width: 100%"
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :xs="12" :sm="4">
-            <el-form-item :label="t('itemClass.status')">
-              <el-select v-model="form.status" style="width: 100%">
-                <el-option :value="'normal'" :label="t('item.status.class.normal')" />
-                <el-option :value="'out_of_stock'" :label="t('item.status.class.out_of_stock')" />
+
+            <el-form-item :label="t('itemClass.tags')">
+              <el-select v-model="form.tagIds" multiple filterable clearable style="width: 100%">
+                <el-option-group
+                  v-for="group in labelGroups"
+                  :key="group.typeId"
+                  :label="group.typeName"
+                >
+                  <el-option
+                    v-for="label in group.labels"
+                    :key="label.id"
+                    :value="label.id"
+                    :label="label.name"
+                  />
+                </el-option-group>
               </el-select>
             </el-form-item>
-          </el-col>
-        </el-row>
-
-        <el-form-item :label="t('itemClass.description')">
-          <el-input v-model="form.description" maxlength="1024" />
-        </el-form-item>
-
-        <el-form-item :label="t('itemClass.tags')">
-          <el-select v-model="form.tagIds" multiple filterable clearable style="width: 100%">
-            <el-option-group
-              v-for="group in labelGroups"
-              :key="group.typeId"
-              :label="group.typeName"
-            >
-              <el-option
-                v-for="label in group.labels"
-                :key="label.id"
-                :value="label.id"
-                :label="label.name"
-              />
-            </el-option-group>
-          </el-select>
-        </el-form-item>
+          </div>
+        </div>
 
         <el-form-item :label="t('itemClass.detail')">
           <MarkdownEditor v-model="form.detailMd" />
@@ -131,13 +142,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import type { Container, ItemClass, LabelGroup } from '@/api/types'
 import { itemsApi } from '@/api/items'
 import { errorMessage } from '@/api/client'
 import MarkdownEditor from '@/components/markdown/MarkdownEditor.vue'
+import ItemClassPreviewPicker from './ItemClassPreviewPicker.vue'
 import { toContainerOptions } from './containerOptions'
 
 const props = defineProps<{
@@ -157,6 +169,22 @@ const { t } = useI18n()
 const formRef = ref<FormInstance>()
 const saving = ref(false)
 const mode = ref<'existing' | 'new'>('existing')
+const pendingPreviewFile = ref<File | null>(null)
+const pendingPreviewUrl = ref('')
+
+function clearPendingPreview() {
+  if (pendingPreviewUrl.value) URL.revokeObjectURL(pendingPreviewUrl.value)
+  pendingPreviewFile.value = null
+  pendingPreviewUrl.value = ''
+}
+
+function onPreviewSelected(file: File) {
+  clearPendingPreview()
+  pendingPreviewFile.value = file
+  pendingPreviewUrl.value = URL.createObjectURL(file)
+}
+
+onBeforeUnmount(clearPendingPreview)
 
 const form = reactive({
   classId: undefined as number | undefined,
@@ -190,6 +218,7 @@ watch(
   () => props.modelValue,
   (visible) => {
     if (!visible) return
+    clearPendingPreview()
     mode.value = 'existing'
     form.classId = availableClasses.value[0]?.id ?? undefined
     form.containerId = undefined
@@ -233,7 +262,7 @@ async function submit() {
         remark: form.remark,
       })
     } else {
-      await itemsApi.createWithClass(props.workspaceId, {
+      const result = await itemsApi.createWithClass(props.workspaceId, {
         class: {
           name: form.name.trim(),
           description: form.description,
@@ -246,8 +275,18 @@ async function submit() {
         quantity: form.quantity,
         remark: form.remark,
       })
+      if (pendingPreviewFile.value) {
+        try {
+          await itemsApi.uploadPreview(props.workspaceId, result.class.id, pendingPreviewFile.value)
+        } catch (previewErr) {
+          ElMessage.warning(
+            t('itemClass.previewUploadFailedAfterSave', { message: errorMessage(previewErr) }),
+          )
+        }
+      }
     }
     ElMessage.success(t('item.created'))
+    clearPendingPreview()
     emit('saved')
     emit('update:modelValue', false)
   } catch (err) {
@@ -261,5 +300,26 @@ async function submit() {
 <style scoped>
 .mode-switch {
   margin-bottom: 16px;
+}
+
+.class-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.class-fields {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .class-top {
+    flex-direction: column;
+  }
+
+  .class-preview-picker {
+    align-self: center;
+  }
 }
 </style>
