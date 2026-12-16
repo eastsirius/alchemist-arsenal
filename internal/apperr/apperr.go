@@ -117,4 +117,8 @@ var (
 	LabelTemplateNameExists      = New(http.StatusConflict, "LABEL_TEMPLATE_NAME_EXISTS", "errors.label_template_name_exists")
 	LabelTemplateNameTooLong     = New(http.StatusBadRequest, "LABEL_TEMPLATE_NAME_TOO_LONG", "errors.label_template_name_too_long")
 	LabelTemplateInvalid         = New(http.StatusBadRequest, "LABEL_TEMPLATE_INVALID", "errors.label_template_invalid")
+	LabelTemplateBgInvalid       = New(http.StatusBadRequest, "LABEL_TEMPLATE_BACKGROUND_INVALID", "errors.label_template_background_invalid")
+	LabelTemplateBgDimensions    = New(http.StatusBadRequest, "LABEL_TEMPLATE_BACKGROUND_DIMENSIONS", "errors.label_template_background_dimensions")
+	LabelTemplateBgTooLarge      = New(http.StatusBadRequest, "LABEL_TEMPLATE_BACKGROUND_TOO_LARGE", "errors.label_template_background_too_large")
+	LabelTemplateBgNotFound      = New(http.StatusNotFound, "LABEL_TEMPLATE_BACKGROUND_NOT_FOUND", "errors.label_template_background_not_found")
 )

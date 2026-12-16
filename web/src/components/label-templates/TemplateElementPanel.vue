@@ -25,7 +25,7 @@
           :min="6"
           :max="32"
           size="small"
-          @update:model-value="update({ font_size: Number($event) || 9 })"
+          @update:model-value="update({ font_size: Number($event) || 14 })"
         />
       </div>
       <div class="field">

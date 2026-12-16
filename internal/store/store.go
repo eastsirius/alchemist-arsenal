@@ -334,22 +334,20 @@ func (s *Store) WorkspaceStats(ctx context.Context, workspaceID int64) (*Workspa
 func (s *Store) WorkspaceObjectKeys(ctx context.Context, workspaceID int64) ([]string, error) {
 	keys := make([]string, 0)
 	queries := []struct {
-		model any
+		model  any
+		column string
 	}{
-		{&model.LabelIcon{}},
-		{&model.ContainerIcon{}},
-		{&model.ItemClass{}},
-		{&model.ItemClassAttachment{}},
+		{&model.LabelIcon{}, "object_key"},
+		{&model.ContainerIcon{}, "object_key"},
+		{&model.ItemClass{}, "preview_key"},
+		{&model.ItemClassAttachment{}, "object_key"},
+		{&model.LabelTemplate{}, "background_key"},
 	}
 	for _, query := range queries {
 		var values []string
-		column := "object_key"
-		if _, ok := query.model.(*model.ItemClass); ok {
-			column = "preview_key"
-		}
 		if err := s.db.WithContext(ctx).Model(query.model).
-			Where("workspace_id = ? AND "+column+" <> ''", workspaceID).
-			Pluck(column, &values).Error; err != nil {
+			Where("workspace_id = ? AND "+query.column+" <> ''", workspaceID).
+			Pluck(query.column, &values).Error; err != nil {
 			return nil, err
 		}
 		keys = append(keys, values...)

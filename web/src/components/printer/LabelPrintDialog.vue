@@ -13,7 +13,7 @@
           :class="{ landscape: selectedTemplate?.orientation === 'landscape' }"
         >
           <img v-if="previewUrl" :src="previewUrl" :alt="t('printer.previewAlt')" />
-          <el-icon v-else-if="loadingTemplates" class="is-loading"><Loading /></el-icon>
+          <el-icon v-else-if="loadingTemplates || renderLoading" class="is-loading"><Loading /></el-icon>
           <span v-else class="preview-empty">{{ t('labelTemplate.noPreview') }}</span>
         </div>
         <span class="label-spec">{{ labelSpec }}</span>
@@ -198,26 +198,50 @@ const labelSpec = computed(() => {
   return `${t('labelTemplate.paperDeliQ1A')} · ${size.width} × ${size.height} ${t('labelTemplate.dots')}`
 })
 
-const renderResult = computed(() => {
-  if (!selectedTemplate.value || !props.target) {
-    return { previewUrl: '', bitmapBase64: '', error: '' }
-  }
-  try {
-    const rendered = renderLabelTemplate(selectedTemplate.value, props.target, (key) => t(key))
-    return { previewUrl: rendered.previewUrl, bitmapBase64: rendered.bitmapBase64, error: '' }
-  } catch (error) {
-    return {
-      previewUrl: '',
-      bitmapBase64: '',
-      error: printerErrorCode(error, 'LABEL_RENDER_UNAVAILABLE'),
-    }
-  }
+const renderState = ref({
+  previewUrl: '',
+  bitmapBase64: '',
+  error: '',
+  loading: false,
 })
+let renderGeneration = 0
 
-const previewUrl = computed(() => renderResult.value.previewUrl)
+watch(
+  () => [props.modelValue, selectedTemplate.value, props.target] as const,
+  async ([visible, template, target]) => {
+    const current = ++renderGeneration
+    if (!visible || !template || !target) {
+      renderState.value = { previewUrl: '', bitmapBase64: '', error: '', loading: false }
+      return
+    }
+    renderState.value = { ...renderState.value, error: '', loading: true }
+    try {
+      const rendered = await renderLabelTemplate(template, target, (key) => t(key))
+      if (current !== renderGeneration) return
+      renderState.value = {
+        previewUrl: rendered.previewUrl,
+        bitmapBase64: rendered.bitmapBase64,
+        error: '',
+        loading: false,
+      }
+    } catch (error) {
+      if (current !== renderGeneration) return
+      renderState.value = {
+        previewUrl: '',
+        bitmapBase64: '',
+        error: printerErrorCode(error, 'LABEL_RENDER_UNAVAILABLE'),
+        loading: false,
+      }
+    }
+  },
+  { immediate: true },
+)
+
+const previewUrl = computed(() => renderState.value.previewUrl)
+const renderLoading = computed(() => renderState.value.loading)
 
 const errorText = computed(() => {
-  const code = errorCode.value || renderResult.value.error
+  const code = errorCode.value || renderState.value.error
   if (!code) return ''
   const key = `printer.errors.${code}`
   const text = t(key)
@@ -234,7 +258,8 @@ const canPrint = computed(
       isApp &&
         props.target &&
         selectedTemplate.value &&
-        renderResult.value.bitmapBase64 &&
+        renderState.value.bitmapBase64 &&
+        !renderState.value.loading &&
         !printer.printing &&
         !loadingTemplates.value,
     ),
@@ -293,7 +318,8 @@ async function print() {
   errorCode.value = ''
   const templateId = selectedTemplate.value.id
   try {
-    await printer.printLabel(renderResult.value.bitmapBase64, {
+    if (!renderState.value.bitmapBase64) return
+    await printer.printLabel(renderState.value.bitmapBase64, {
       density: density.value,
       copies: copies.value,
     })
@@ -366,7 +392,7 @@ function close() {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  image-rendering: pixelated;
+  image-rendering: auto;
   border-radius: 4px;
   background: #ffffff;
 }

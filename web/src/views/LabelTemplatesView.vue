@@ -41,6 +41,10 @@
               :orientation="template.orientation"
               :elements="template.elements"
               :kind="template.kind"
+              :background="template.background"
+              :workspace-id="template.workspace_id"
+              :template-id="template.id"
+              :updated-at="template.updated_at"
               :alt="template.name"
             />
           </div>

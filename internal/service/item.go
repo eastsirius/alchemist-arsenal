@@ -80,6 +80,7 @@ type ItemClassDetailView struct {
 type ItemClassRef struct {
 	ID             int64  `json:"id"`
 	Name           string `json:"name"`
+	Description    string `json:"description"`
 	Status         string `json:"status"`
 	UnitPriceCents int64  `json:"unit_price_cents"`
 	HasPreview     bool   `json:"has_preview"`
@@ -845,6 +846,7 @@ func (s *Service) buildItemViews(ctx context.Context, workspaceID int64, items [
 			ItemClass: ItemClassRef{
 				ID:             class.ID,
 				Name:           class.Name,
+				Description:    class.Description,
 				Status:         class.Status,
 				UnitPriceCents: class.UnitPriceCents,
 				HasPreview:     class.PreviewKey != "",

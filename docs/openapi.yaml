@@ -669,6 +669,60 @@ paths:
         '404':
           $ref: '#/components/responses/Error'
 
+  /workspaces/{id}/label-templates/{templateId}/background:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: templateId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+    post:
+      tags: [label-template]
+      summary: 上传/替换标签背景图（管理员及以上；宽高须等于当前画布 240×96 或 96×240）
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabelTemplate'
+        '400':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+    get:
+      tags: [label-template]
+      summary: 读取上传的标签背景图
+      responses:
+        '200':
+          description: 图片二进制
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/webp:
+              schema: { type: string, format: binary }
+        '304':
+          description: 未修改
+        '404':
+          $ref: '#/components/responses/Error'
+
   /workspaces/{id}/label-types:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -2017,6 +2071,30 @@ components:
         bold:
           type: boolean
 
+    LabelTemplateBackground:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [none, builtin, upload]
+        builtin:
+          type: string
+          description: 内置背景 key（kind=builtin 时返回）
+          enum: [parchment-scroll, astrolabe-seal, archive-index]
+
+    LabelTemplateBackgroundInput:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [none, builtin]
+          description: 上传背景需通过背景上传接口设置
+        builtin:
+          type: string
+          enum: [parchment-scroll, astrolabe-seal, archive-index]
+
     LabelTemplate:
       type: object
       properties:
@@ -2043,6 +2121,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/LabelTemplateElement'
+        background:
+          $ref: '#/components/schemas/LabelTemplateBackground'
         created_by:
           type: integer
           format: int64
@@ -2075,6 +2155,8 @@ components:
           maxItems: 20
           items:
             $ref: '#/components/schemas/LabelTemplateElement'
+        background:
+          $ref: '#/components/schemas/LabelTemplateBackgroundInput'
 
     LabelTemplatePatch:
       type: object
@@ -2094,6 +2176,8 @@ components:
           maxItems: 20
           items:
             $ref: '#/components/schemas/LabelTemplateElement'
+        background:
+          $ref: '#/components/schemas/LabelTemplateBackgroundInput'
 
     LabelType:
       type: object

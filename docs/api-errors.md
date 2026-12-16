@@ -135,6 +135,10 @@ APP Bearer 认证复用 `INVALID_CREDENTIALS`、`UNAUTHORIZED` 与 `RATE_LIMITED
 | 409 | `LABEL_TEMPLATE_NAME_EXISTS` | 同类型标签模版名称已存在 |
 | 400 | `LABEL_TEMPLATE_NAME_TOO_LONG` | 模版名称超过 64 个字符 |
 | 400 | `LABEL_TEMPLATE_INVALID` | 标签模版类型、规格、方向或元素内容无效 |
+| 400 | `LABEL_TEMPLATE_BACKGROUND_INVALID` | 标签背景格式无效或内置背景 key 无效 |
+| 400 | `LABEL_TEMPLATE_BACKGROUND_DIMENSIONS` | 标签背景图片宽高与当前画布尺寸不一致 |
+| 400 | `LABEL_TEMPLATE_BACKGROUND_TOO_LARGE` | 标签背景图片超过 2MB |
+| 404 | `LABEL_TEMPLATE_BACKGROUND_NOT_FOUND` | 标签模版未设置上传背景或背景不存在 |
 
 ## HTTP 状态码约定
 

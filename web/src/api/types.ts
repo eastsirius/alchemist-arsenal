@@ -242,6 +242,7 @@ export interface ItemClass {
 export interface ItemClassRef {
   id: number
   name: string
+  description?: string
   status: string
   unit_price_cents: number
   has_preview: boolean
@@ -371,6 +372,18 @@ export interface LabelTemplateQrElement {
 
 export type LabelTemplateElement = LabelTemplateTextElement | LabelTemplateQrElement
 
+export type LabelTemplateBackgroundKind = 'none' | 'builtin' | 'upload'
+
+export interface LabelTemplateBackground {
+  kind: LabelTemplateBackgroundKind
+  builtin?: string
+}
+
+export interface LabelTemplateBackgroundPayload {
+  kind: 'none' | 'builtin'
+  builtin?: string
+}
+
 export interface LabelTemplate {
   id: number
   workspace_id: number
@@ -380,6 +393,7 @@ export interface LabelTemplate {
   orientation: LabelTemplateOrientation
   schema_version: number
   elements: LabelTemplateElement[]
+  background: LabelTemplateBackground
   created_by: number
   created_at: string
   updated_at: string
@@ -391,6 +405,7 @@ export interface LabelTemplateCreatePayload {
   paper_size: LabelTemplatePaperSize
   orientation: LabelTemplateOrientation
   elements: LabelTemplateElement[]
+  background?: LabelTemplateBackgroundPayload
 }
 
 export interface LabelTemplateUpdatePayload {
@@ -398,4 +413,5 @@ export interface LabelTemplateUpdatePayload {
   paper_size?: LabelTemplatePaperSize
   orientation?: LabelTemplateOrientation
   elements?: LabelTemplateElement[]
+  background?: LabelTemplateBackgroundPayload
 }

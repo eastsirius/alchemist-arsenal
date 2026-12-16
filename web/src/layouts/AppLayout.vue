@@ -4,10 +4,7 @@
     <aside class="shell-sidebar">
       <router-link class="shell-brand" :to="homeTarget">
         <span class="brand-mark">
-          <svg viewBox="0 0 32 32" aria-hidden="true">
-            <path d="M16 5l7 11-7 11-7-11z" fill="currentColor"></path>
-            <circle cx="16" cy="16" r="2.4" fill="var(--brass)"></circle>
-          </svg>
+          <img :src="appIconUrl" alt="" />
         </span>
         <span>
           <b>{{ t('app.title') }}</b>
@@ -238,10 +235,7 @@
         <div class="drawer-head">
           <div class="shell-brand" style="padding-left: 0">
           <span class="brand-mark">
-            <svg viewBox="0 0 32 32" aria-hidden="true">
-              <path d="M16 5l7 11-7 11-7-11z" fill="currentColor"></path>
-              <circle cx="16" cy="16" r="2.4" fill="var(--brass)"></circle>
-            </svg>
+            <img :src="appIconUrl" alt="" />
           </span>
           <span>
             <b>{{ t('app.title') }}</b>
@@ -358,10 +352,7 @@
   <el-dialog v-model="aboutOpen" :title="t('about.title')" width="460px" class="arsenal-dialog">
     <div class="about-brand">
       <span class="brand-mark">
-        <svg viewBox="0 0 32 32" aria-hidden="true">
-          <path d="M16 5l7 11-7 11-7-11z" fill="currentColor"></path>
-          <circle cx="16" cy="16" r="2.4" fill="var(--brass)"></circle>
-        </svg>
+        <img :src="appIconUrl" alt="" />
       </span>
       <div>
         <b>{{ t('app.title') }}</b>
@@ -431,6 +422,7 @@ import { appBase } from '@/api/client'
 import { useLayout } from '@/platform/layout'
 import { isAppBuild } from '@/platform/target'
 import { useWorkspaceScanner } from '@/composables/useWorkspaceScanner'
+import appIconUrl from '@/assets/icons/app-icon-128.png'
 
 const { t } = useI18n()
 const route = useRoute()

@@ -704,29 +704,39 @@ func (h *Handler) itemClassLogs(c *gin.Context) {
 
 // readMultipartFile 读取 multipart 文件并对请求体与文件大小做上限校验。
 func readMultipartFile(c *gin.Context, field string, maxBody, maxFile int64) ([]byte, error) {
+	return readMultipartFileWithErrors(c, field, maxBody, maxFile, apperr.ItemPreviewTooLarge, apperr.InvalidRequest)
+}
+
+func readMultipartFileWithErrors(
+	c *gin.Context,
+	field string,
+	maxBody, maxFile int64,
+	tooLarge *apperr.Error,
+	invalid *apperr.Error,
+) ([]byte, error) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBody)
 	file, err := c.FormFile(field)
 	if err != nil {
 		var maxErr *http.MaxBytesError
 		if errors.As(err, &maxErr) {
-			return nil, apperr.ItemPreviewTooLarge
+			return nil, tooLarge
 		}
-		return nil, apperr.InvalidRequest
+		return nil, invalid
 	}
 	if file.Size > maxFile {
-		return nil, apperr.ItemPreviewTooLarge
+		return nil, tooLarge
 	}
 	f, err := file.Open()
 	if err != nil {
-		return nil, apperr.InvalidRequest
+		return nil, invalid
 	}
 	defer f.Close()
 	data, err := io.ReadAll(io.LimitReader(f, maxFile+1))
 	if err != nil {
-		return nil, apperr.InvalidRequest
+		return nil, invalid
 	}
 	if int64(len(data)) > maxFile {
-		return nil, apperr.ItemPreviewTooLarge
+		return nil, tooLarge
 	}
 	return data, nil
 }

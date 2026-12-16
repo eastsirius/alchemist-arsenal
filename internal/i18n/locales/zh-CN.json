@@ -84,8 +84,12 @@
   {"id": "errors.item_detail_too_long", "other": "详情不能超过 100000 个字符"},
   {"id": "errors.item_remark_too_long", "other": "备注不能超过 1024 个字符"},
   {"id": "errors.item_tag_invalid", "other": "标签无效"},
-  {"id": "errors.label_template_not_found", "other": "标签模版不存在"},
-  {"id": "errors.label_template_name_exists", "other": "同类型标签模版名称已存在"},
+  {"id": "errors.label_template_not_found", "other": "模版不存在"},
+  {"id": "errors.label_template_name_exists", "other": "同类型模版名称已存在"},
   {"id": "errors.label_template_name_too_long", "other": "模版名称不能超过 64 个字符"},
-  {"id": "errors.label_template_invalid", "other": "标签模版内容无效"}
+  {"id": "errors.label_template_invalid", "other": "模版内容无效"},
+  {"id": "errors.label_template_background_invalid", "other": "标签背景无效，仅支持 PNG、JPEG、WebP 或内置背景"},
+  {"id": "errors.label_template_background_dimensions", "other": "标签背景图片宽高与当前标签画布尺寸不一致"},
+  {"id": "errors.label_template_background_too_large", "other": "标签背景图片不能超过 2MB"},
+  {"id": "errors.label_template_background_not_found", "other": "标签背景不存在"}
 ]

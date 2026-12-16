@@ -78,12 +78,32 @@
             </el-form>
           </div>
 
+          <TemplateBackgroundPanel
+            :kind="form.background_kind"
+            :builtin-key="form.background_builtin"
+            :orientation="form.orientation"
+            :width="canvasSize.width"
+            :height="canvasSize.height"
+            :upload-preview-url="panelUploadPreviewUrl"
+            :upload-name="panelUploadName"
+            :disabled="!canManage || saving"
+            @update:kind="onBackgroundKindChange"
+            @update:builtin-key="onBackgroundBuiltinChange"
+            @upload-file="onBackgroundFileSelected"
+            @remove-background="removeBackground"
+          />
+
           <LabelTemplateCanvas
             :elements="form.elements"
             :paper-size="form.paper_size"
             :orientation="form.orientation"
             :kind="form.kind"
             :selected-id="selectedId"
+            :background="canvasBackground"
+            :workspace-id="workspaceId"
+            :template-id="templateId ?? undefined"
+            :updated-at="loadedUpdatedAt"
+            :background-url="canvasBackgroundUrl"
             @update:elements="onElementsChange"
             @update:selected-id="selectedId = $event"
             @drop-variable="addVariableAt"
@@ -109,12 +129,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowLeft, Check } from '@element-plus/icons-vue'
 import { useI18n } from 'vue-i18n'
 import type {
+  LabelTemplateBackgroundKind,
+  LabelTemplateBackgroundPayload,
   LabelTemplateElement,
   LabelTemplateKind,
   LabelTemplateOrientation,
@@ -122,8 +144,9 @@ import type {
   LabelTemplateTextElement,
   Workspace,
 } from '@/api/types'
-import { labelTemplatesApi } from '@/api/label-templates'
+import { labelTemplateBackgroundUrl, labelTemplatesApi } from '@/api/label-templates'
 import { errorMessage } from '@/api/client'
+import { useAssetUrl } from '@/platform/asset-url'
 import { useWorkspaceStore } from '@/stores/workspace'
 import {
   canvasSizeFor,
@@ -131,6 +154,7 @@ import {
   hasQrElement,
 } from '@/platform/printer/label-template'
 import LabelTemplateCanvas from '@/components/label-templates/LabelTemplateCanvas.vue'
+import TemplateBackgroundPanel from '@/components/label-templates/TemplateBackgroundPanel.vue'
 import TemplateVariablePanel from '@/components/label-templates/TemplateVariablePanel.vue'
 import TemplateElementPanel from '@/components/label-templates/TemplateElementPanel.vue'
 
@@ -158,7 +182,16 @@ const form = reactive({
   paper_size: 'deli_q1a' as LabelTemplatePaperSize,
   orientation: 'portrait' as LabelTemplateOrientation,
   elements: [] as LabelTemplateElement[],
+  background_kind: 'none' as LabelTemplateBackgroundKind,
+  background_builtin: '',
 })
+
+const originalBackgroundKind = ref<LabelTemplateBackgroundKind>('none')
+const loadedOrientation = ref<LabelTemplateOrientation>('portrait')
+const loadedUpdatedAt = ref('')
+const pendingBackgroundFile = ref<File | null>(null)
+const pendingBackgroundName = ref('')
+const pendingBackgroundPreviewUrl = ref('')
 
 const canManage = computed(() => workspace.value?.can_manage_data === true)
 const canvasSize = computed(() => canvasSizeFor(form.paper_size, form.orientation))
@@ -166,6 +199,39 @@ const hasQr = computed(() => hasQrElement(form.elements))
 const selectedElement = computed(
   () => form.elements.find((el) => el.id === selectedId.value) ?? null,
 )
+const hasPreservedUpload = computed(
+  () =>
+    originalBackgroundKind.value === 'upload' &&
+    loadedOrientation.value === form.orientation,
+)
+const savedUploadRawUrl = computed(() => {
+  if (!hasPreservedUpload.value || !templateId.value) return ''
+  return labelTemplateBackgroundUrl(workspaceId.value, templateId.value, loadedUpdatedAt.value)
+})
+const savedUploadPreview = useAssetUrl(savedUploadRawUrl)
+const panelUploadPreviewUrl = computed(() => {
+  if (form.background_kind !== 'upload') return ''
+  if (pendingBackgroundPreviewUrl.value) return pendingBackgroundPreviewUrl.value
+  if (hasPreservedUpload.value) return savedUploadPreview.value
+  return ''
+})
+const panelUploadName = computed(() => {
+  if (form.background_kind !== 'upload') return ''
+  if (pendingBackgroundName.value) return pendingBackgroundName.value
+  if (hasPreservedUpload.value) return t('labelTemplate.backgroundSavedUpload')
+  return ''
+})
+const canvasBackground = computed(() => ({
+  kind: form.background_kind,
+  builtin: form.background_kind === 'builtin' ? form.background_builtin : undefined,
+}))
+const canvasBackgroundUrl = computed<string | null | undefined>(() => {
+  if (form.background_kind === 'none') return null
+  if (form.background_kind === 'builtin') return undefined
+  if (pendingBackgroundPreviewUrl.value) return pendingBackgroundPreviewUrl.value
+  if (hasPreservedUpload.value) return undefined
+  return null
+})
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), Math.max(min, max))
@@ -213,6 +279,12 @@ async function loadTemplate() {
     form.paper_size = template.paper_size
     form.orientation = template.orientation
     form.elements = template.elements.map((el) => ({ ...el }))
+    form.background_kind = template.background?.kind ?? 'none'
+    form.background_builtin = template.background?.builtin ?? ''
+    originalBackgroundKind.value = template.background?.kind ?? 'none'
+    loadedOrientation.value = template.orientation
+    loadedUpdatedAt.value = template.updated_at
+    clearPendingBackground()
     selectedId.value = null
   } catch (err) {
     ElMessage.error(errorMessage(err))
@@ -243,6 +315,45 @@ function onKindChanged() {
 function onOrientationChanged() {
   clampElementsToCanvas()
   selectedId.value = null
+  if (form.background_kind === 'upload') {
+    clearPendingBackground()
+    form.background_kind = 'none'
+    ElMessage.info(t('labelTemplate.backgroundClearedOnOrientation'))
+  }
+}
+
+function clearPendingBackground() {
+  if (pendingBackgroundPreviewUrl.value) {
+    URL.revokeObjectURL(pendingBackgroundPreviewUrl.value)
+  }
+  pendingBackgroundFile.value = null
+  pendingBackgroundName.value = ''
+  pendingBackgroundPreviewUrl.value = ''
+}
+
+function onBackgroundKindChange(kind: LabelTemplateBackgroundKind) {
+  if (kind !== 'upload') {
+    clearPendingBackground()
+  }
+  form.background_kind = kind
+}
+
+function onBackgroundBuiltinChange(key: string) {
+  form.background_builtin = key
+}
+
+function onBackgroundFileSelected(file: File) {
+  clearPendingBackground()
+  pendingBackgroundFile.value = file
+  pendingBackgroundName.value = file.name
+  pendingBackgroundPreviewUrl.value = URL.createObjectURL(file)
+  form.background_kind = 'upload'
+}
+
+function removeBackground() {
+  clearPendingBackground()
+  form.background_kind = 'none'
+  form.background_builtin = ''
 }
 
 function onElementsChange(elements: LabelTemplateElement[]) {
@@ -252,7 +363,7 @@ function onElementsChange(elements: LabelTemplateElement[]) {
 function makeTextElement(variable: string, x: number, y: number): LabelTemplateTextElement {
   const { width: cw, height: ch } = canvasSize.value
   const width = Math.min(cw - 8, form.orientation === 'landscape' ? 140 : 88)
-  const height = 22
+  const height = 28
   return {
     id: createElementId('text'),
     type: 'text',
@@ -262,7 +373,7 @@ function makeTextElement(variable: string, x: number, y: number): LabelTemplateT
     width,
     height,
     align: 'center',
-    font_size: 10,
+    font_size: 14,
     bold: false,
   }
 }
@@ -317,6 +428,13 @@ function goBack() {
   })
 }
 
+function currentBackgroundPayload(): LabelTemplateBackgroundPayload {
+  if (form.background_kind === 'builtin') {
+    return { kind: 'builtin', builtin: form.background_builtin }
+  }
+  return { kind: 'none' }
+}
+
 async function save() {
   if (!canManage.value || saving.value) return
   const name = form.name.trim()
@@ -328,24 +446,69 @@ async function save() {
     ElMessage.warning(t('labelTemplate.elementsRequired'))
     return
   }
+  if (form.background_kind === 'builtin' && !form.background_builtin) {
+    ElMessage.warning(t('labelTemplate.backgroundBuiltinRequired'))
+    return
+  }
+  const pendingFile = form.background_kind === 'upload' ? pendingBackgroundFile.value : null
+  if (form.background_kind === 'upload' && !pendingFile && !hasPreservedUpload.value) {
+    ElMessage.warning(t('labelTemplate.backgroundFileRequired'))
+    return
+  }
   saving.value = true
   try {
-    const payload = {
+    const basePayload = {
       name,
       paper_size: form.paper_size,
       orientation: form.orientation,
       elements: form.elements,
     }
+    const keepBackground = form.background_kind === 'upload'
+    const mustClearUpload =
+      originalBackgroundKind.value === 'upload' &&
+      loadedOrientation.value !== form.orientation
+    const backgroundPayload = currentBackgroundPayload()
     if (templateId.value) {
+      const payload: Record<string, unknown> = { ...basePayload }
+      if (!keepBackground || mustClearUpload) {
+        payload.background = backgroundPayload
+      }
       await labelTemplatesApi.update(workspaceId.value, templateId.value, payload)
-      ElMessage.success(t('labelTemplate.updated'))
     } else {
-      await labelTemplatesApi.create(workspaceId.value, {
+      const created = await labelTemplatesApi.create(workspaceId.value, {
         kind: form.kind,
-        ...payload,
+        ...basePayload,
+        background: pendingFile ? { kind: 'none' } : backgroundPayload,
       })
-      ElMessage.success(t('labelTemplate.created'))
+      if (pendingFile) {
+        try {
+          await labelTemplatesApi.uploadBackground(
+            workspaceId.value,
+            created.id,
+            pendingFile,
+            pendingFile.name,
+          )
+        } catch (uploadError) {
+          try {
+            await labelTemplatesApi.remove(workspaceId.value, created.id)
+          } catch {
+            /* ignore rollback failure */
+          }
+          throw uploadError
+        }
+      }
     }
+    if (templateId.value && pendingFile) {
+      await labelTemplatesApi.uploadBackground(
+        workspaceId.value,
+        templateId.value,
+        pendingFile,
+        pendingFile.name,
+      )
+    }
+    ElMessage.success(
+      templateId.value ? t('labelTemplate.updated') : t('labelTemplate.created'),
+    )
     await router.push({
       name: 'workspace-label-templates',
       params: { id: String(workspaceId.value) },
@@ -357,6 +520,10 @@ async function save() {
     saving.value = false
   }
 }
+
+onBeforeUnmount(() => {
+  clearPendingBackground()
+})
 
 onMounted(reload)
 

@@ -9,6 +9,7 @@
       @drop.prevent="onDrop"
     >
       <img v-if="previewUrl" class="canvas-image" :src="previewUrl" alt="" draggable="false" />
+      <el-icon v-else class="is-loading canvas-loading"><Loading /></el-icon>
       <div
         v-for="el in elements"
         :key="el.id"
@@ -30,18 +31,38 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { LabelTemplateElement, LabelTemplateOrientation, LabelTemplatePaperSize } from '@/api/types'
+import { Loading } from '@element-plus/icons-vue'
+import type {
+  LabelTemplateBackground,
+  LabelTemplateElement,
+  LabelTemplateOrientation,
+  LabelTemplatePaperSize,
+} from '@/api/types'
 import { canvasSizeFor, sampleLabelTarget, renderLabelTemplate } from '@/platform/printer/label-template'
 
-const props = defineProps<{
-  elements: LabelTemplateElement[]
-  paperSize: LabelTemplatePaperSize
-  orientation: LabelTemplateOrientation
-  kind: 'item' | 'container'
-  selectedId: string | null
-}>()
+const props = withDefaults(
+  defineProps<{
+    elements: LabelTemplateElement[]
+    paperSize: LabelTemplatePaperSize
+    orientation: LabelTemplateOrientation
+    kind: 'item' | 'container'
+    selectedId: string | null
+    background?: LabelTemplateBackground
+    workspaceId?: number
+    templateId?: number
+    updatedAt?: string
+    backgroundUrl?: string | null
+  }>(),
+  {
+    background: () => ({ kind: 'none' }),
+    workspaceId: undefined,
+    templateId: undefined,
+    updatedAt: undefined,
+    backgroundUrl: undefined,
+  },
+)
 
 const emit = defineEmits<{
   (e: 'update:elements', elements: LabelTemplateElement[]): void
@@ -56,21 +77,48 @@ const logical = computed(() => canvasSizeFor(props.paperSize, props.orientation)
 const logicalWidth = computed(() => logical.value.width)
 const logicalHeight = computed(() => logical.value.height)
 
-const previewUrl = computed(() => {
-  try {
-    return renderLabelTemplate(
-      {
-        paper_size: props.paperSize,
-        orientation: props.orientation,
-        elements: props.elements,
-      },
-      sampleLabelTarget(props.kind),
-      (key) => t(key),
-    ).previewUrl
-  } catch {
-    return ''
-  }
-})
+const previewUrl = ref('')
+let generation = 0
+
+watch(
+  () => [
+    props.paperSize,
+    props.orientation,
+    props.elements,
+    props.kind,
+    props.background?.kind,
+    props.background?.builtin,
+    props.workspaceId,
+    props.templateId,
+    props.updatedAt,
+    props.backgroundUrl,
+  ],
+  async () => {
+    const current = ++generation
+    try {
+      const options =
+        props.backgroundUrl !== undefined ? { backgroundUrl: props.backgroundUrl } : undefined
+      const rendered = await renderLabelTemplate(
+        {
+          paper_size: props.paperSize,
+          orientation: props.orientation,
+          elements: props.elements,
+          background: props.background,
+          workspace_id: props.workspaceId,
+          id: props.templateId,
+          updated_at: props.updatedAt,
+        },
+        sampleLabelTarget(props.kind),
+        (key) => t(key),
+        options,
+      )
+      if (current === generation) previewUrl.value = rendered.previewUrl
+    } catch {
+      if (current === generation) previewUrl.value = ''
+    }
+  },
+  { immediate: true, deep: true },
+)
 
 const selectedElement = computed(
   () => props.elements.find((el) => el.id === props.selectedId) ?? null,
@@ -256,11 +304,19 @@ function onDrop(event: DragEvent) {
   user-select: none;
 }
 
+.canvas-loading {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  color: var(--text-3);
+}
+
 .canvas-image {
   display: block;
   width: 100%;
   height: 100%;
-  image-rendering: pixelated;
+  image-rendering: auto;
   pointer-events: none;
 }
 

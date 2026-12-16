@@ -4,34 +4,7 @@
       <header class="auth-shell-head">
         <div class="auth-shell-brand">
           <span class="auth-shell-emblem" aria-hidden="true">
-            <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path
-                d="M5.5 13.5L7.8 8.5H24.2L26.5 13.5"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-              <rect
-                x="5.5"
-                y="13.5"
-                width="21"
-                height="12.5"
-                rx="2.2"
-                stroke="currentColor"
-                stroke-width="1.8"
-              />
-              <path
-                d="M16 15.4C16 15.4 13.6 18 13.6 19.9C13.6 21.3 14.7 22.4 16 22.4C17.3 22.4 18.4 21.3 18.4 19.9C18.4 18 16 15.4 16 15.4Z"
-                fill="currentColor"
-              />
-              <path
-                d="M10.8 13.5V8.5M21.2 13.5V8.5"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-              />
-            </svg>
+            <img :src="appIconUrl" alt="" />
           </span>
           <span class="auth-shell-brand-copy">
             <span class="auth-shell-eyebrow">ALCHEMIST'S ARSENAL</span>
@@ -63,6 +36,7 @@
 import { useI18n } from 'vue-i18n'
 import { Moon, Sunny } from '@element-plus/icons-vue'
 import { useThemeStore } from '@/stores/theme'
+import appIconUrl from '@/assets/icons/app-icon-128.png'
 
 withDefaults(defineProps<{ wide?: boolean }>(), { wide: false })
 
@@ -144,20 +118,18 @@ const theme = useThemeStore()
 }
 
 .auth-shell-emblem {
-  display: grid;
-  place-items: center;
+  flex: none;
   width: 40px;
   height: 40px;
-  flex: none;
-  border: 1px solid color-mix(in srgb, var(--brass) 30%, var(--border));
+  overflow: hidden;
   border-radius: 12px;
-  background: linear-gradient(145deg, var(--brass-soft), var(--surface));
-  color: var(--brass-deep);
 }
 
-.auth-shell-emblem svg {
-  width: 24px;
-  height: 24px;
+.auth-shell-emblem img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .auth-shell-brand-copy {

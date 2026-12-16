@@ -102,11 +102,11 @@
 
 ## 六、模块
 
-军火库下设容器、标签管理、标签模版、物品管理四个入口。
+军火库下设容器、标签管理、模版、物品管理四个入口。
 
 - **容器**：已实现。工作空间下可管理容器类型（名称、描述、内置/上传图标），容器为树形结构（名称、描述、类型），支持任意类型嵌套、移动整棵子树、级联删除；删除类型要求其下没有容器。新建工作空间自动创建柜子、箱子、抽屉、架子、收纳盒、其他六个内置类型。
 - **标签管理**：已实现。工作空间下可有多个标签类型（名称、描述），每个类型下为树形标签（名称、描述、图标，支持子标签）；图标支持内置图标与用户上传（PNG/JPEG/WebP，≤512KB）。标签与标签类型均按工作空间隔离，成员只读，管理员及以上可管理，删除采用级联策略。
-- **物品管理**：已实现。物品类维护型号信息（名称、描述、Markdown 详情、预览图、标签、单价、附件、状态），物品为具体实例（UID、备注、状态、容器、附属关系、出库状态）。支持批量新增、入库/出库、链式附属与取消附属、废弃/恢复，并记录操作日志；物品与物品类不提供删除，只能废弃。物品与容器均支持通过标签模版打印标签：工作空间级物品/容器标签模版支持得力 Q1A 纵向/横向画布、文本变量与二维码（内容为 `item:<ID>` / `container:<ID>`），Android APP 支持得力 Q1A 蓝牙打印与扫码查看物品/容器属性，其他客户端仅支持模版管理与预览（详见 `docs/mobile.md`）。
+- **物品管理**：已实现。物品类维护型号信息（名称、描述、Markdown 详情、预览图、标签、单价、附件、状态），物品为具体实例（UID、备注、状态、容器、附属关系、出库状态）。支持批量新增、入库/出库、链式附属与取消附属、废弃/恢复，并记录操作日志；物品与物品类不提供删除，只能废弃。物品与容器均支持通过模版打印标签：工作空间级物品/容器模版支持得力 Q1A 纵向/横向画布、文本变量与二维码（内容为 `item:<ID>` / `container:<ID>`），Android APP 支持得力 Q1A 蓝牙打印与扫码查看物品/容器属性，其他客户端仅支持模版管理与预览（详见 `docs/mobile.md`）。
 
 物品模块规则：
 
@@ -144,7 +144,7 @@
 | `label_types` | id、workspace_id、name、description、sort_order、时间戳 |
 | `labels` | id、workspace_id、label_type_id、parent_id、name、description、icon_kind、icon_builtin、icon_id、sort_order、时间戳 |
 | `label_icons` | id、workspace_id、object_key、mime、size_bytes、original_name、created_by、created_at |
-| `label_templates` | id、workspace_id、kind、name、paper_size、orientation、schema_version、elements、created_by、时间戳 |
+| `label_templates` | id、workspace_id、kind、name、paper_size、orientation、schema_version、elements、background_kind、background_builtin、background_key、background_mime、background_size、created_by、时间戳 |
 | `container_types` | id、workspace_id、name、description、icon_kind、icon_builtin、icon_id、sort_order、时间戳 |
 | `containers` | id、workspace_id、container_type_id、parent_id、name、description、sort_order、时间戳 |
 | `container_icons` | id、workspace_id、object_key、mime、size_bytes、original_name、created_by、created_at |
@@ -156,7 +156,7 @@
 
 - `users` 上 `(auth_source, username)` 与 `(auth_source, external_uid)` 唯一
 - `label_types` 上 `(workspace_id, name)` 唯一
-- `label_templates` 上 `(workspace_id, kind, name)` 唯一；新建/迁移军火库自动初始化物品、容器默认模版
+- `label_templates` 上 `(workspace_id, kind, name)` 唯一；新建/迁移军火库自动初始化物品、容器各 4 个内置模版（3 个横版内置背景 + 1 个竖版简约）；标签背景支持无背景、3 套内置背景（横/竖变体）与上传图片（PNG/JPEG/WebP，≤2MB，宽高须严格等于当前画布 240×96 或 96×240）
 - `labels` 上 `(label_type_id, parent_id, name)` 唯一，`parent_id=0` 表示类型下的根标签
 - `container_types` 上 `(workspace_id, name)` 唯一
 - `containers` 上 `(workspace_id, parent_id, name)` 唯一，`parent_id=0` 表示根容器
@@ -180,7 +180,7 @@
 - 标签类型：`GET/POST /workspaces/{id}/label-types`、`PATCH/DELETE /workspaces/{id}/label-types/{typeId}`
 - 标签：`GET/POST /workspaces/{id}/label-types/{typeId}/labels`、`PATCH/DELETE /workspaces/{id}/label-types/{typeId}/labels/{labelId}`
 - 标签图标：`GET/POST /workspaces/{id}/label-icons`、`GET/DELETE /workspaces/{id}/label-icons/{iconId}`、`GET /system/label-icons`
-- 标签模版：`GET/POST /workspaces/{id}/label-templates`、`GET/PATCH/DELETE /workspaces/{id}/label-templates/{templateId}`
+- 模版：`GET/POST /workspaces/{id}/label-templates`、`GET/PATCH/DELETE /workspaces/{id}/label-templates/{templateId}`、`POST/GET /workspaces/{id}/label-templates/{templateId}/background`
 - 容器类型：`GET/POST /workspaces/{id}/container-types`、`PATCH/DELETE /workspaces/{id}/container-types/{typeId}`
 - 容器：`GET/POST /workspaces/{id}/containers`、`PATCH/DELETE /workspaces/{id}/containers/{containerId}`、`POST /workspaces/{id}/containers/{containerId}/move`
 - 容器类型图标：`GET/POST /workspaces/{id}/container-icons`、`GET/DELETE /workspaces/{id}/container-icons/{iconId}`、`GET /system/container-icons`

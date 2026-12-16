@@ -1,12 +1,19 @@
 package httpapi
 
 import (
+	"io"
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 
 	"gitee.com/eastsirius/alchemist-arsenal/internal/apperr"
 	"gitee.com/eastsirius/alchemist-arsenal/internal/service"
+)
+
+const (
+	maxLabelBackgroundUploadBody = 4 * 1024 * 1024
+	maxLabelBackgroundFileSize   = 2 * 1024 * 1024
 )
 
 func (h *Handler) listLabelTemplates(c *gin.Context) {
@@ -101,4 +108,68 @@ func (h *Handler) deleteLabelTemplate(c *gin.Context) {
 		return
 	}
 	c.Status(http.StatusNoContent)
+}
+
+func (h *Handler) uploadLabelTemplateBackground(c *gin.Context) {
+	wsID, ok := parseID(c, "id")
+	if !ok {
+		h.abort(c, apperr.InvalidRequest)
+		return
+	}
+	templateID, ok := parseID(c, "templateId")
+	if !ok {
+		h.abort(c, apperr.InvalidRequest)
+		return
+	}
+	data, err := readMultipartFileWithErrors(
+		c,
+		"file",
+		maxLabelBackgroundUploadBody,
+		maxLabelBackgroundFileSize,
+		apperr.LabelTemplateBgTooLarge,
+		apperr.InvalidRequest,
+	)
+	if err != nil {
+		h.abort(c, err)
+		return
+	}
+	view, err := h.svc.UploadLabelTemplateBackground(c.Request.Context(), currentUser(c), wsID, templateID, data)
+	if err != nil {
+		h.respondError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, view)
+}
+
+func (h *Handler) getLabelTemplateBackground(c *gin.Context) {
+	wsID, ok := parseID(c, "id")
+	if !ok {
+		h.abort(c, apperr.InvalidRequest)
+		return
+	}
+	templateID, ok := parseID(c, "templateId")
+	if !ok {
+		h.abort(c, apperr.InvalidRequest)
+		return
+	}
+	content, err := h.svc.LabelTemplateBackground(c.Request.Context(), currentUser(c), wsID, templateID)
+	if err != nil {
+		h.respondError(c, err)
+		return
+	}
+	defer content.Reader.Close()
+	if match := c.GetHeader("If-None-Match"); match != "" && match == content.ETag {
+		c.Header("ETag", content.ETag)
+		c.Status(http.StatusNotModified)
+		return
+	}
+	c.Header("Content-Type", content.Mime)
+	c.Header("Content-Length", strconv.FormatInt(content.Size, 10))
+	c.Header("Cache-Control", "private, max-age=86400")
+	c.Header("ETag", content.ETag)
+	c.Header("X-Content-Type-Options", "nosniff")
+	c.Status(http.StatusOK)
+	if _, err := io.Copy(c.Writer, content.Reader); err != nil {
+		h.log.Warn("输出标签背景失败", "template_id", templateID, "error", err)
+	}
 }

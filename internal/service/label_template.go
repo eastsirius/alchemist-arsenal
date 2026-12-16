@@ -1,14 +1,19 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
+	"log/slog"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"gitee.com/eastsirius/alchemist-arsenal/internal/apperr"
+	"gitee.com/eastsirius/alchemist-arsenal/internal/imageicon"
 	"gitee.com/eastsirius/alchemist-arsenal/internal/model"
 	"gitee.com/eastsirius/alchemist-arsenal/internal/store"
 )
@@ -20,6 +25,7 @@ const (
 	maxLabelTemplateFontSize   = 32
 	minLabelTemplateQrSize     = 25
 	labelTemplateSchemaVersion = 1
+	maxLabelBackgroundBytes    = 2 * 1024 * 1024
 )
 
 const (
@@ -27,15 +33,23 @@ const (
 	elementTypeQR   = "qrcode"
 )
 
+// 内置标签背景 key 白名单，前端资源需与之一一对应。
+var builtinLabelBackgrounds = map[string]struct{}{
+	"parchment-scroll": {},
+	"astrolabe-seal":   {},
+	"archive-index":    {},
+}
+
 var itemTemplateVariables = map[string]struct{}{
-	"item.uid":             {},
-	"item.uid_short":       {},
-	"item.class_name":      {},
-	"item.remark":          {},
-	"item.container_path":  {},
-	"item.status":          {},
-	"item.outbound_status": {},
-	"item.created_at":      {},
+	"item.uid":               {},
+	"item.uid_short":         {},
+	"item.class_name":        {},
+	"item.class_description": {},
+	"item.remark":            {},
+	"item.container_path":    {},
+	"item.status":            {},
+	"item.outbound_status":   {},
+	"item.created_at":        {},
 }
 
 var containerTemplateVariables = map[string]struct{}{
@@ -61,36 +75,81 @@ type LabelTemplateElement struct {
 	Bold     bool   `json:"bold,omitempty"`
 }
 
+// LabelTemplateBackground 是标签模版背景返回结构。
+type LabelTemplateBackground struct {
+	Kind    string `json:"kind"`
+	Builtin string `json:"builtin,omitempty"`
+}
+
+// LabelTemplateBackgroundInput 是创建/修改模版时的背景配置，仅支持无背景与内置背景。
+type LabelTemplateBackgroundInput struct {
+	Kind    string `json:"kind"`
+	Builtin string `json:"builtin,omitempty"`
+}
+
 // LabelTemplateView 是标签模版返回结构。
 type LabelTemplateView struct {
-	ID            int64                  `json:"id"`
-	WorkspaceID   int64                  `json:"workspace_id"`
-	Kind          string                 `json:"kind"`
-	Name          string                 `json:"name"`
-	PaperSize     string                 `json:"paper_size"`
-	Orientation   string                 `json:"orientation"`
-	SchemaVersion int                    `json:"schema_version"`
-	Elements      []LabelTemplateElement `json:"elements"`
-	CreatedBy     int64                  `json:"created_by"`
-	CreatedAt     time.Time              `json:"created_at"`
-	UpdatedAt     time.Time              `json:"updated_at"`
+	ID            int64                   `json:"id"`
+	WorkspaceID   int64                   `json:"workspace_id"`
+	Kind          string                  `json:"kind"`
+	Name          string                  `json:"name"`
+	PaperSize     string                  `json:"paper_size"`
+	Orientation   string                  `json:"orientation"`
+	SchemaVersion int                     `json:"schema_version"`
+	Elements      []LabelTemplateElement  `json:"elements"`
+	Background    LabelTemplateBackground `json:"background"`
+	CreatedBy     int64                   `json:"created_by"`
+	CreatedAt     time.Time               `json:"created_at"`
+	UpdatedAt     time.Time               `json:"updated_at"`
 }
 
 // LabelTemplateInput 是创建标签模版的请求体。
 type LabelTemplateInput struct {
-	Kind        string                 `json:"kind"`
-	Name        string                 `json:"name"`
-	PaperSize   string                 `json:"paper_size"`
-	Orientation string                 `json:"orientation"`
-	Elements    []LabelTemplateElement `json:"elements"`
+	Kind        string                        `json:"kind"`
+	Name        string                        `json:"name"`
+	PaperSize   string                        `json:"paper_size"`
+	Orientation string                        `json:"orientation"`
+	Elements    []LabelTemplateElement        `json:"elements"`
+	Background  *LabelTemplateBackgroundInput `json:"background"`
 }
 
 // LabelTemplatePatch 描述可修改的标签模版属性。
 type LabelTemplatePatch struct {
-	Name        *string                 `json:"name"`
-	PaperSize   *string                 `json:"paper_size"`
-	Orientation *string                 `json:"orientation"`
-	Elements    *[]LabelTemplateElement `json:"elements"`
+	Name        *string                       `json:"name"`
+	PaperSize   *string                       `json:"paper_size"`
+	Orientation *string                       `json:"orientation"`
+	Elements    *[]LabelTemplateElement       `json:"elements"`
+	Background  *LabelTemplateBackgroundInput `json:"background"`
+}
+
+// LabelTemplateBackgroundContent 是上传背景图读取结果。
+type LabelTemplateBackgroundContent struct {
+	Reader io.ReadCloser
+	Mime   string
+	Size   int64
+	ETag   string
+}
+
+func normalizeLabelTemplateBackground(in *LabelTemplateBackgroundInput) (string, string, error) {
+	if in == nil {
+		return model.LabelBackgroundNone, "", nil
+	}
+	kind := strings.TrimSpace(in.Kind)
+	if kind == "" {
+		kind = model.LabelBackgroundNone
+	}
+	switch kind {
+	case model.LabelBackgroundNone:
+		return model.LabelBackgroundNone, "", nil
+	case model.LabelBackgroundBuiltin:
+		key := strings.TrimSpace(in.Builtin)
+		if _, ok := builtinLabelBackgrounds[key]; !ok {
+			return "", "", apperr.LabelTemplateBgInvalid
+		}
+		return model.LabelBackgroundBuiltin, key, nil
+	default:
+		return "", "", apperr.LabelTemplateBgInvalid
+	}
 }
 
 // LabelTemplateCanvasSize 返回规格与方向对应的逻辑画布尺寸（点）。
@@ -231,6 +290,13 @@ func (s *Service) labelTemplateView(t *model.LabelTemplate) (*LabelTemplateView,
 	if err != nil {
 		return nil, err
 	}
+	background := LabelTemplateBackground{Kind: t.BackgroundKind}
+	if background.Kind == "" {
+		background.Kind = model.LabelBackgroundNone
+	}
+	if background.Kind == model.LabelBackgroundBuiltin {
+		background.Builtin = t.BackgroundBuiltin
+	}
 	return &LabelTemplateView{
 		ID:            t.ID,
 		WorkspaceID:   t.WorkspaceID,
@@ -240,6 +306,7 @@ func (s *Service) labelTemplateView(t *model.LabelTemplate) (*LabelTemplateView,
 		Orientation:   t.Orientation,
 		SchemaVersion: t.SchemaVersion,
 		Elements:      elements,
+		Background:    background,
 		CreatedBy:     t.CreatedBy,
 		CreatedAt:     t.CreatedAt,
 		UpdatedAt:     t.UpdatedAt,
@@ -308,19 +375,25 @@ func (s *Service) CreateLabelTemplate(ctx context.Context, user *model.User, wor
 	if err != nil {
 		return nil, err
 	}
+	backgroundKind, backgroundBuiltin, err := normalizeLabelTemplateBackground(in.Background)
+	if err != nil {
+		return nil, err
+	}
 	raw, err := marshalLabelTemplateElements(elements)
 	if err != nil {
 		return nil, err
 	}
 	t := &model.LabelTemplate{
-		WorkspaceID:   workspaceID,
-		Kind:          in.Kind,
-		Name:          name,
-		PaperSize:     in.PaperSize,
-		Orientation:   in.Orientation,
-		SchemaVersion: labelTemplateSchemaVersion,
-		Elements:      raw,
-		CreatedBy:     user.ID,
+		WorkspaceID:       workspaceID,
+		Kind:              in.Kind,
+		Name:              name,
+		PaperSize:         in.PaperSize,
+		Orientation:       in.Orientation,
+		SchemaVersion:     labelTemplateSchemaVersion,
+		Elements:          raw,
+		BackgroundKind:    backgroundKind,
+		BackgroundBuiltin: backgroundBuiltin,
+		CreatedBy:         user.ID,
 	}
 	if err := s.store.CreateLabelTemplate(ctx, t); err != nil {
 		if errors.Is(err, store.ErrNameConflict) {
@@ -340,6 +413,12 @@ func (s *Service) UpdateLabelTemplate(ctx context.Context, user *model.User, wor
 	if err != nil {
 		return nil, err
 	}
+	oldPaperSize := t.PaperSize
+	oldOrientation := t.Orientation
+	oldUploadKey := ""
+	if t.BackgroundKind == model.LabelBackgroundUpload {
+		oldUploadKey = t.BackgroundKey
+	}
 	if patch.Name != nil {
 		name, err := validateLabelTemplateName(*patch.Name)
 		if err != nil {
@@ -353,6 +432,28 @@ func (s *Service) UpdateLabelTemplate(ctx context.Context, user *model.User, wor
 	if patch.Orientation != nil {
 		t.Orientation = *patch.Orientation
 	}
+	canvasChanged := t.PaperSize != oldPaperSize || t.Orientation != oldOrientation
+	backgroundKind := t.BackgroundKind
+	if backgroundKind == "" {
+		backgroundKind = model.LabelBackgroundNone
+	}
+	if patch.Background != nil {
+		kind, builtin, err := normalizeLabelTemplateBackground(patch.Background)
+		if err != nil {
+			return nil, err
+		}
+		backgroundKind = kind
+		t.BackgroundBuiltin = builtin
+		if kind != model.LabelBackgroundUpload {
+			t.BackgroundKey = ""
+			t.BackgroundMime = ""
+			t.BackgroundSize = 0
+		}
+	} else if backgroundKind == model.LabelBackgroundUpload && canvasChanged {
+		return nil, apperr.LabelTemplateBgDimensions
+	}
+	t.BackgroundKind = backgroundKind
+
 	elements, err := parseLabelTemplateElements(t.Elements)
 	if err != nil {
 		return nil, err
@@ -375,6 +476,11 @@ func (s *Service) UpdateLabelTemplate(ctx context.Context, user *model.User, wor
 		}
 		return nil, err
 	}
+	if oldUploadKey != "" && (backgroundKind != model.LabelBackgroundUpload || t.BackgroundKey != oldUploadKey) {
+		if err := s.storage.Delete(ctx, oldUploadKey); err != nil {
+			slog.Warn("删除旧标签背景失败", "key", oldUploadKey, "error", err)
+		}
+	}
 	return s.labelTemplateView(t)
 }
 
@@ -383,45 +489,199 @@ func (s *Service) DeleteLabelTemplate(ctx context.Context, user *model.User, wor
 	if _, err := s.requireWorkspaceAccess(ctx, user, workspaceID, true); err != nil {
 		return err
 	}
-	if _, err := s.labelTemplate(ctx, workspaceID, templateID); err != nil {
+	t, err := s.labelTemplate(ctx, workspaceID, templateID)
+	if err != nil {
 		return err
 	}
-	return s.store.DeleteLabelTemplate(ctx, workspaceID, templateID)
+	if err := s.store.DeleteLabelTemplate(ctx, workspaceID, templateID); err != nil {
+		return err
+	}
+	if t.BackgroundKind == model.LabelBackgroundUpload && t.BackgroundKey != "" {
+		if err := s.storage.Delete(ctx, t.BackgroundKey); err != nil {
+			slog.Warn("删除标签背景失败", "key", t.BackgroundKey, "error", err)
+		}
+	}
+	return nil
 }
 
-// DefaultLabelTemplates 返回新建工作空间时写入的默认标签模版。
-func DefaultLabelTemplates() []model.LabelTemplate {
-	return []model.LabelTemplate{
-		{
-			Kind:          model.LabelTemplateKindItem,
-			Name:          "默认物品标签",
-			PaperSize:     model.LabelPaperDeliQ1A,
-			Orientation:   model.LabelOrientationPortrait,
-			SchemaVersion: labelTemplateSchemaVersion,
-			CreatedBy:     0,
-			Elements: mustMarshalDefaultElements([]LabelTemplateElement{
-				{ID: "qr-1", Type: elementTypeQR, X: 18, Y: 10, Size: 60},
-				{ID: "name-1", Type: elementTypeText, Variable: "item.class_name", X: 4, Y: 78, Width: 88, Height: 34, Align: "center", FontSize: 12, Bold: true},
-				{ID: "remark-1", Type: elementTypeText, Variable: "item.remark", X: 4, Y: 116, Width: 88, Height: 26, Align: "center", FontSize: 9},
-				{ID: "container-1", Type: elementTypeText, Variable: "item.container_path", X: 4, Y: 146, Width: 88, Height: 24, Align: "center", FontSize: 8},
-				{ID: "uid-1", Type: elementTypeText, Variable: "item.uid_short", X: 4, Y: 212, Width: 88, Height: 14, Align: "center", FontSize: 7},
-			}),
-		},
-		{
-			Kind:          model.LabelTemplateKindContainer,
-			Name:          "默认容器标签",
-			PaperSize:     model.LabelPaperDeliQ1A,
-			Orientation:   model.LabelOrientationPortrait,
-			SchemaVersion: labelTemplateSchemaVersion,
-			CreatedBy:     0,
-			Elements: mustMarshalDefaultElements([]LabelTemplateElement{
-				{ID: "qr-1", Type: elementTypeQR, X: 18, Y: 10, Size: 60},
-				{ID: "name-1", Type: elementTypeText, Variable: "container.name", X: 4, Y: 78, Width: 88, Height: 34, Align: "center", FontSize: 12, Bold: true},
-				{ID: "type-1", Type: elementTypeText, Variable: "container.type_name", X: 4, Y: 118, Width: 88, Height: 22, Align: "center", FontSize: 9},
-				{ID: "path-1", Type: elementTypeText, Variable: "container.path", X: 4, Y: 146, Width: 88, Height: 44, Align: "center", FontSize: 8},
-			}),
-		},
+// UploadLabelTemplateBackground 上传/替换标签模版背景图。
+func (s *Service) UploadLabelTemplateBackground(
+	ctx context.Context,
+	user *model.User,
+	workspaceID, templateID int64,
+	data []byte,
+) (*LabelTemplateView, error) {
+	if _, err := s.requireWorkspaceAccess(ctx, user, workspaceID, true); err != nil {
+		return nil, err
 	}
+	t, err := s.labelTemplate(ctx, workspaceID, templateID)
+	if err != nil {
+		return nil, err
+	}
+	if len(data) == 0 {
+		return nil, apperr.LabelTemplateBgInvalid
+	}
+	if len(data) > maxLabelBackgroundBytes {
+		return nil, apperr.LabelTemplateBgTooLarge
+	}
+	mimeType, ext, ok := imageicon.Detect(data)
+	if !ok {
+		return nil, apperr.LabelTemplateBgInvalid
+	}
+	cfg, err := imageicon.DecodeConfig(data)
+	if err != nil {
+		return nil, apperr.LabelTemplateBgInvalid
+	}
+	canvasW, canvasH, ok := LabelTemplateCanvasSize(t.PaperSize, t.Orientation)
+	if !ok {
+		return nil, apperr.LabelTemplateInvalid
+	}
+	if cfg.Width != canvasW || cfg.Height != canvasH {
+		return nil, apperr.LabelTemplateBgDimensions
+	}
+	key, err := imageicon.RandomKey("label-backgrounds", workspaceID, ext)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.storage.Put(ctx, key, bytes.NewReader(data), int64(len(data)), mimeType); err != nil {
+		return nil, err
+	}
+	oldKey := ""
+	if t.BackgroundKind == model.LabelBackgroundUpload {
+		oldKey = t.BackgroundKey
+	}
+	t.BackgroundKind = model.LabelBackgroundUpload
+	t.BackgroundBuiltin = ""
+	t.BackgroundKey = key
+	t.BackgroundMime = mimeType
+	t.BackgroundSize = int64(len(data))
+	if err := s.store.SaveLabelTemplate(ctx, t); err != nil {
+		_ = s.storage.Delete(context.WithoutCancel(ctx), key)
+		return nil, err
+	}
+	if oldKey != "" && oldKey != key {
+		if err := s.storage.Delete(ctx, oldKey); err != nil {
+			slog.Warn("删除旧标签背景失败", "key", oldKey, "error", err)
+		}
+	}
+	return s.labelTemplateView(t)
+}
+
+// LabelTemplateBackground 读取标签模版上传的背景图。
+func (s *Service) LabelTemplateBackground(
+	ctx context.Context,
+	user *model.User,
+	workspaceID, templateID int64,
+) (*LabelTemplateBackgroundContent, error) {
+	if _, err := s.requireWorkspaceAccess(ctx, user, workspaceID, false); err != nil {
+		return nil, err
+	}
+	t, err := s.labelTemplate(ctx, workspaceID, templateID)
+	if err != nil {
+		return nil, err
+	}
+	if t.BackgroundKind != model.LabelBackgroundUpload || t.BackgroundKey == "" {
+		return nil, apperr.LabelTemplateBgNotFound
+	}
+	reader, err := s.storage.Get(ctx, t.BackgroundKey)
+	if err != nil {
+		return nil, apperr.LabelTemplateBgNotFound
+	}
+	return &LabelTemplateBackgroundContent{
+		Reader: reader,
+		Mime:   t.BackgroundMime,
+		Size:   t.BackgroundSize,
+		ETag:   fmt.Sprintf("\"%d-%d-%d\"", t.ID, t.BackgroundSize, t.UpdatedAt.Unix()),
+	}, nil
+}
+
+type defaultLabelStyle struct {
+	background string
+	itemName   string
+	contName   string
+}
+
+var defaultLabelStyles = []defaultLabelStyle{
+	{background: "parchment-scroll", itemName: "羊皮卷 · 物品标签", contName: "羊皮卷 · 容器标签"},
+	{background: "astrolabe-seal", itemName: "星盘印记 · 物品标签", contName: "星盘印记 · 容器标签"},
+	{background: "archive-index", itemName: "档案索引 · 物品标签", contName: "档案索引 · 容器标签"},
+}
+
+func landscapeLabelElements(kind string) []LabelTemplateElement {
+	nameVar := "item.class_name"
+	descVar := "item.class_description"
+	if kind == model.LabelTemplateKindContainer {
+		nameVar = "container.name"
+		descVar = "container.description"
+	}
+	return []LabelTemplateElement{
+		{ID: "qr-1", Type: elementTypeQR, X: 8, Y: 10, Size: 76},
+		{ID: "name-1", Type: elementTypeText, Variable: nameVar, X: 92, Y: 8, Width: 124, Height: 36, Align: "left", FontSize: 22, Bold: true},
+		{ID: "desc-1", Type: elementTypeText, Variable: descVar, X: 92, Y: 48, Width: 124, Height: 40, Align: "left", FontSize: 13},
+	}
+}
+
+func portraitLabelElements(kind string) []LabelTemplateElement {
+	nameVar := "item.class_name"
+	descVar := "item.class_description"
+	if kind == model.LabelTemplateKindContainer {
+		nameVar = "container.name"
+		descVar = "container.description"
+	}
+	return []LabelTemplateElement{
+		{ID: "qr-1", Type: elementTypeQR, X: 12, Y: 8, Size: 72},
+		{ID: "name-1", Type: elementTypeText, Variable: nameVar, X: 4, Y: 88, Width: 88, Height: 48, Align: "center", FontSize: 18, Bold: true},
+		{ID: "desc-1", Type: elementTypeText, Variable: descVar, X: 4, Y: 142, Width: 88, Height: 60, Align: "center", FontSize: 12},
+	}
+}
+
+// DefaultLabelTemplates 返回新建工作空间时写入的内置标签模版。
+func DefaultLabelTemplates() []model.LabelTemplate {
+	templates := make([]model.LabelTemplate, 0, len(defaultLabelStyles)*2+2)
+	for _, style := range defaultLabelStyles {
+		templates = append(templates,
+			model.LabelTemplate{
+				Kind:              model.LabelTemplateKindItem,
+				Name:              style.itemName,
+				PaperSize:         model.LabelPaperDeliQ1A,
+				Orientation:       model.LabelOrientationLandscape,
+				SchemaVersion:     labelTemplateSchemaVersion,
+				BackgroundKind:    model.LabelBackgroundBuiltin,
+				BackgroundBuiltin: style.background,
+				CreatedBy:         0,
+				Elements:          mustMarshalDefaultElements(landscapeLabelElements(model.LabelTemplateKindItem)),
+			},
+			model.LabelTemplate{
+				Kind:              model.LabelTemplateKindContainer,
+				Name:              style.contName,
+				PaperSize:         model.LabelPaperDeliQ1A,
+				Orientation:       model.LabelOrientationLandscape,
+				SchemaVersion:     labelTemplateSchemaVersion,
+				BackgroundKind:    model.LabelBackgroundBuiltin,
+				BackgroundBuiltin: style.background,
+				CreatedBy:         0,
+				Elements:          mustMarshalDefaultElements(landscapeLabelElements(model.LabelTemplateKindContainer)),
+			},
+		)
+	}
+	for _, kind := range []string{model.LabelTemplateKindItem, model.LabelTemplateKindContainer} {
+		name := "简约 · 物品标签"
+		elements := portraitLabelElements(kind)
+		if kind == model.LabelTemplateKindContainer {
+			name = "简约 · 容器标签"
+		}
+		templates = append(templates, model.LabelTemplate{
+			Kind:           kind,
+			Name:           name,
+			PaperSize:      model.LabelPaperDeliQ1A,
+			Orientation:    model.LabelOrientationPortrait,
+			SchemaVersion:  labelTemplateSchemaVersion,
+			BackgroundKind: model.LabelBackgroundNone,
+			CreatedBy:      0,
+			Elements:       mustMarshalDefaultElements(elements),
+		})
+	}
+	return templates
 }
 
 func mustMarshalDefaultElements(elements []LabelTemplateElement) string {

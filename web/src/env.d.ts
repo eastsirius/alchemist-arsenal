@@ -6,6 +6,11 @@ declare module '*.vue' {
   export default component
 }
 
+declare module '*.ttf?url' {
+  const src: string
+  export default src
+}
+
 declare const __APP_TARGET__: 'web' | 'app'
 
 declare global {
