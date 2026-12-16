@@ -61,6 +61,10 @@ func New(cfg config.Config, svc *service.Service, i18nSvc *bizI18n.Service, log 
 		authed.POST("/admin/users", h.createLocalUser)
 		authed.PATCH("/admin/users/:id", h.updateLocalUser)
 
+		authed.GET("/admin/llm-settings", h.getLLMSettings)
+		authed.PUT("/admin/llm-settings", h.updateLLMSettings)
+		authed.POST("/admin/llm-settings/test", h.testLLMSettings)
+
 		authed.GET("/system/label-icons", h.builtinLabelIcons)
 
 		authed.GET("/workspaces/:id/label-types", h.listLabelTypes)
@@ -122,6 +126,7 @@ func New(cfg config.Config, svc *service.Service, i18nSvc *bizI18n.Service, log 
 		authed.GET("/workspaces/:id/items", h.listItems)
 		authed.POST("/workspaces/:id/items", h.createItems)
 		authed.POST("/workspaces/:id/items/with-class", h.createItemsWithClass)
+		authed.POST("/workspaces/:id/smart-item-classes/parse", h.parseSmartItemClass)
 		authed.GET("/workspaces/:id/items/:itemId", h.getItem)
 		authed.PATCH("/workspaces/:id/items/:itemId", h.updateItem)
 		authed.POST("/workspaces/:id/items/:itemId/stock-in", h.stockInItem)

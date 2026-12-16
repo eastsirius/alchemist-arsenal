@@ -169,6 +169,13 @@
             </el-button>
             <el-button :icon="Refresh" @click="resetClassFilters">{{ t('common.reset') }}</el-button>
             <div class="toolbar-spacer" />
+            <el-button
+              v-if="canManage"
+              :icon="MagicStick"
+              @click="openSmartClassAdd"
+            >
+              {{ t('smartItemClass.button') }}
+            </el-button>
             <el-button v-if="canManage" type="primary" :icon="Plus" @click="openCreateClass">
               {{ t('itemClass.create') }}
             </el-button>
@@ -263,7 +270,13 @@
         :workspace-id="id"
         :item-class="editingClass"
         :label-groups="labelGroups"
+        :prefill="smartPrefill"
         @saved="onClassSaved"
+      />
+      <SmartItemClassDialog
+        v-model="smartClassVisible"
+        :workspace-id="id"
+        @parsed="onSmartClassParsed"
       />
       <ItemClassDetailDrawer
         v-model="classDetailVisible"
@@ -315,7 +328,7 @@
 import { computed, defineAsyncComponent, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Picture, Plus, Refresh, Search } from '@element-plus/icons-vue'
+import { MagicStick, Picture, Plus, Refresh, Search } from '@element-plus/icons-vue'
 import { useI18n } from 'vue-i18n'
 import type {
   Container,
@@ -329,6 +342,8 @@ import { containersApi } from '@/api/containers'
 import { labelsApi } from '@/api/labels'
 import { itemClassPreviewUrl, itemsApi } from '@/api/items'
 import { errorMessage } from '@/api/client'
+import { useAppStore } from '@/stores/app'
+import { useAuthStore } from '@/stores/auth'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { toContainerOptions } from '@/components/items/containerOptions'
 import AuthedImage from '@/components/base/AuthedImage.vue'
@@ -340,6 +355,8 @@ import ItemAttachDialog from '@/components/items/ItemAttachDialog.vue'
 import ItemDetachDialog from '@/components/items/ItemDetachDialog.vue'
 import ItemStockInDialog from '@/components/items/ItemStockInDialog.vue'
 import LabelPrintDialog from '@/components/printer/LabelPrintDialog.vue'
+import SmartItemClassDialog from '@/components/items/SmartItemClassDialog.vue'
+import type { SmartItemClassPrefill } from '@/components/items/smartPrefill'
 
 const ItemCreateDialog = defineAsyncComponent(() => import('@/components/items/ItemCreateDialog.vue'))
 const ItemClassDialog = defineAsyncComponent(() => import('@/components/items/ItemClassDialog.vue'))
@@ -350,6 +367,8 @@ const ItemClassDetailDrawer = defineAsyncComponent(
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
+const app = useAppStore()
+const auth = useAuthStore()
 const workspaces = useWorkspaceStore()
 
 const id = ref(Number(route.params.id))
@@ -398,6 +417,8 @@ const printItem = ref<Item | null>(null)
 
 const classDialogVisible = ref(false)
 const editingClass = ref<ItemClass | null>(null)
+const smartClassVisible = ref(false)
+const smartPrefill = ref<SmartItemClassPrefill | null>(null)
 const classDetailVisible = ref(false)
 const detailClassId = ref<number | null>(null)
 const classDetailToken = ref(0)
@@ -647,10 +668,40 @@ async function editRemark(item: Item) {
 
 function openCreateClass() {
   editingClass.value = null
+  smartPrefill.value = null
+  classDialogVisible.value = true
+}
+
+function openSmartClassAdd() {
+  if (app.smartAddEnabled) {
+    smartClassVisible.value = true
+    return
+  }
+  if (!auth.isPlatformAdmin) {
+    ElMessage.warning(t('smartItemClass.configureAdminHint'))
+    return
+  }
+  ElMessageBox.confirm(
+    t('smartItemClass.configureConfirm'),
+    t('smartItemClass.configureTitle'),
+    {
+      type: 'info',
+      confirmButtonText: t('smartItemClass.goConfigure'),
+      cancelButtonText: t('common.cancel'),
+    },
+  )
+    .then(() => router.push({ name: 'system' }))
+    .catch(() => {})
+}
+
+function onSmartClassParsed(payload: SmartItemClassPrefill) {
+  smartPrefill.value = payload
+  editingClass.value = null
   classDialogVisible.value = true
 }
 
 async function openEditClass(item: ItemClass) {
+  smartPrefill.value = null
   try {
     editingClass.value = await itemsApi.getClass(id.value, item.id)
     classDialogVisible.value = true
@@ -661,6 +712,7 @@ async function openEditClass(item: ItemClass) {
 
 async function onClassSaved() {
   editingClass.value = null
+  smartPrefill.value = null
   classDetailToken.value++
   await reloadLists()
 }
@@ -716,6 +768,12 @@ function applyRouteItemQuery() {
 onMounted(async () => {
   await reloadAll()
   applyRouteItemQuery()
+})
+
+watch(classDialogVisible, (visible) => {
+  if (!visible) {
+    smartPrefill.value = null
+  }
 })
 
 watch(

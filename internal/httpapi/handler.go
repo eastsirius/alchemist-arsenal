@@ -20,17 +20,19 @@ func (h *Handler) publicInfo(c *gin.Context) {
 	if h.cfg.AppMode == config.ModeFnOS {
 		authSource = model.AuthSourceFnOS
 	}
+	smartAddEnabled, _ := h.svc.SmartAddEnabled(c.Request.Context())
 	c.JSON(http.StatusOK, gin.H{
-		"app":              "alchemist-arsenal",
-		"server_name":      h.cfg.ServerName,
-		"app_download_url": h.cfg.AppReleaseURL,
-		"version":          h.cfg.Version,
-		"mode":             h.cfg.AppMode,
-		"auth_source":      authSource,
-		"app_auth":         h.cfg.AppMode == config.ModeStandalone,
-		"setup_required":   required,
-		"locales":          h.i18n.Supported(),
-		"default_locale":   h.i18n.Default(),
+		"app":               "alchemist-arsenal",
+		"server_name":       h.cfg.ServerName,
+		"app_download_url":  h.cfg.AppReleaseURL,
+		"version":           h.cfg.Version,
+		"mode":              h.cfg.AppMode,
+		"auth_source":       authSource,
+		"app_auth":          h.cfg.AppMode == config.ModeStandalone,
+		"setup_required":    required,
+		"smart_add_enabled": smartAddEnabled,
+		"locales":           h.i18n.Supported(),
+		"default_locale":    h.i18n.Default(),
 		"storage": gin.H{
 			"database":     h.cfg.DBDriver,
 			"object_store": h.cfg.ObjectStore,

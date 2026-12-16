@@ -3,7 +3,7 @@
 - 应用中文名：炼金术士的军火库
 - 应用英文名：Alchemist's Arsenal
 - 代码项目名：alchemist-arsenal
-- 应用版本：0.2.1-1
+- 应用版本：0.2.2-0
 - 文档状态：已确认
 
 ## 一、总体方案
@@ -115,6 +115,7 @@
 - 新增物品创建即入库，必须选择容器；一次支持创建 1–100 件
 - 附属允许链式，有效容器与出库状态继承根物品，禁止成环；取消附属时需重设状态、容器与出库状态
 - 物品与物品类均不提供删除，只能废弃；默认隐藏废弃条目，可勾选“查看已废弃”
+- 智能添加物品类：平台管理员在系统设置配置 OpenAI 兼容大模型（Base URL、模型、API Key 等，API Key 加密存储且接口脱敏）；有管理权限的用户可上传文本（≤10000 字）与图片（≤4 张、单张 ≤5MB）调用解析接口，结果预填新建物品类表单并二次确认；模型可返回预览图裁切框，后端从对应图片截取主物品作为预览图；创建成功后原始文本保存为文本附件、原始图片逐张保存为图片附件
 - 附件：内建附件 ≤10MB，图片/PDF/文本/Markdown 可预览；引用附件仅记录名称与路径/URL；预览图 ≤2MB
 - 操作日志为追加式，记录字段级变更、操作者快照，以及出库/废弃备注
 
@@ -153,6 +154,7 @@
 | `item_class_attachments` | id、workspace_id、item_class_id、kind、name、object_key、mime、size_bytes、ref_path、created_by、created_at |
 | `items` | id、workspace_id、uid、item_class_id、remark、status、container_id、outbound_status、attached_to_item_id、时间戳 |
 | `item_logs` | id、workspace_id、entity_type、entity_id、action、actor_user_id、actor_username、actor_display_name、remark、changes_json、created_at |
+| `llm_settings` | id（固定 1）、enabled、base_url、model、api_key_cipher、api_key_hint、vision_enabled、timeout_seconds、updated_by、updated_at |
 
 - `users` 上 `(auth_source, username)` 与 `(auth_source, external_uid)` 唯一
 - `label_types` 上 `(workspace_id, name)` 唯一
@@ -165,6 +167,7 @@
 - `item_class_tags` 上 `(item_class_id, label_id)` 唯一，标签删除时自动清理
 - `item_logs` 为追加式日志，记录操作者快照与字段变更
 - 上传图标/预览图/附件的对象存于对象存储，对应表仅保存元数据与对象 key
+- `llm_settings.api_key_cipher` 使用 AES-256-GCM 加密，密钥文件位于 `$DATA_DIR/secret.key`（权限 0600），接口仅返回脱敏提示
 - 超级管理员模式无数据库表
 
 ## 十、接口概览
@@ -175,6 +178,7 @@
 - APP 身份（仅 B/S）：`POST /auth/app/login`、`POST /auth/app/refresh`、`POST /auth/app/logout`
 - 初始化：`GET /system/public-info`、`POST /setup/admin`
 - 系统：`POST /system/super-admin-mode`
+- 大模型设置（仅平台管理员）：`GET/PUT /admin/llm-settings`、`POST /admin/llm-settings/test`
 - 军火库：`GET/POST /workspaces`、`GET/PATCH /workspaces/{id}`、`POST /workspaces/{id}/transfer`
 - 成员：`GET/POST /workspaces/{id}/members`、`PATCH/DELETE /workspaces/{id}/members/{userId}`
 - 标签类型：`GET/POST /workspaces/{id}/label-types`、`PATCH/DELETE /workspaces/{id}/label-types/{typeId}`
@@ -185,6 +189,7 @@
 - 容器：`GET/POST /workspaces/{id}/containers`、`PATCH/DELETE /workspaces/{id}/containers/{containerId}`、`POST /workspaces/{id}/containers/{containerId}/move`
 - 容器类型图标：`GET/POST /workspaces/{id}/container-icons`、`GET/DELETE /workspaces/{id}/container-icons/{iconId}`、`GET /system/container-icons`
 - 物品类：`GET/POST /workspaces/{id}/item-classes`、`GET/PATCH /workspaces/{id}/item-classes/{classId}`、`POST .../deprecate|restore`
+- 智能添加物品类：`POST /workspaces/{id}/smart-item-classes/parse`
 - 物品类附件与预览图：`GET/POST /workspaces/{id}/item-classes/{classId}/attachments`、`POST .../attachments/reference`、`GET/DELETE .../attachments/{attachmentId}`、`POST/GET/DELETE .../preview`
 - 物品：`GET/POST /workspaces/{id}/items`、`POST /workspaces/{id}/items/with-class`、`GET/PATCH /workspaces/{id}/items/{itemId}`、`POST .../stock-in|stock-out|attach|detach|deprecate|restore`
 - 操作日志：`GET /workspaces/{id}/items/{itemId}/logs`、`GET /workspaces/{id}/item-classes/{classId}/logs`
@@ -211,9 +216,9 @@
 
 ## 十二、版本与镜像
 
-- 应用版本 `0.2.1-1`
-- `fnpack` 仅支持 `x.y.z[-整数]`，当前版本 `0.2.1-1` 直接兼容
-- 镜像地址：`ghcr.io/eastsirius/alchemist-arsenal`，版本标签 `0.2.1-1`
+- 应用版本 `0.2.2-0`
+- `fnpack` 仅支持 `x.y.z[-整数]`，当前版本 `0.2.2-0` 直接兼容
+- 镜像地址：`ghcr.io/eastsirius/alchemist-arsenal`，版本标签 `0.2.2-0`
 
 ## 十三、多端前端与 Android APP
 

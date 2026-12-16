@@ -9,6 +9,7 @@ export interface PublicInfo {
   app_auth: boolean
   auth_source: 'local' | 'fnos'
   setup_required: boolean
+  smart_add_enabled: boolean
   locales: string[]
   default_locale: string
   storage: {
@@ -414,4 +415,52 @@ export interface LabelTemplateUpdatePayload {
   orientation?: LabelTemplateOrientation
   elements?: LabelTemplateElement[]
   background?: LabelTemplateBackgroundPayload
+}
+
+
+export interface LLMSettings {
+  enabled: boolean
+  base_url: string
+  model: string
+  vision_enabled: boolean
+  timeout_seconds: number
+  has_api_key: boolean
+  api_key_hint: string
+}
+
+export interface LLMSettingsUpdatePayload {
+  enabled: boolean
+  base_url: string
+  model: string
+  vision_enabled: boolean
+  timeout_seconds: number
+  api_key?: string
+  clear_api_key?: boolean
+}
+
+export interface LLMTestResult {
+  ok: boolean
+  latency_ms: number
+  model: string
+}
+
+export interface SmartItemClassFields {
+  name: string
+  description: string
+  detail_md: string
+  unit_price_cents: number
+  status: string
+  tag_ids: number[]
+}
+
+export interface SmartItemClassPreview {
+  available: boolean
+  mime?: string
+  data_base64?: string
+}
+
+export interface SmartItemClassParseResult {
+  class: SmartItemClassFields
+  preview: SmartItemClassPreview
+  warnings: string[]
 }

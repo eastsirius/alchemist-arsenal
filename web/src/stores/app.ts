@@ -11,6 +11,7 @@ export const useAppStore = defineStore('app', {
     mode: (state): 'standalone' | 'fnos' => state.info?.mode ?? 'standalone',
     version: (state) => state.info?.version ?? '',
     setupRequired: (state) => state.info?.setup_required ?? false,
+    smartAddEnabled: (state) => state.info?.smart_add_enabled ?? false,
     authSource: (state) => state.info?.auth_source ?? 'local',
     serverName: (state) => state.info?.server_name ?? '炼金术士的军火库',
     appDownloadUrl: (state) => state.info?.app_download_url ?? '',

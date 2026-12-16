@@ -91,5 +91,17 @@
   {"id": "errors.label_template_background_invalid", "other": "标签背景无效，仅支持 PNG、JPEG、WebP 或内置背景"},
   {"id": "errors.label_template_background_dimensions", "other": "标签背景图片宽高与当前标签画布尺寸不一致"},
   {"id": "errors.label_template_background_too_large", "other": "标签背景图片不能超过 2MB"},
-  {"id": "errors.label_template_background_not_found", "other": "标签背景不存在"}
+  {"id": "errors.label_template_background_not_found", "other": "标签背景不存在"},
+  {"id": "errors.llm_settings_invalid", "other": "大模型配置无效，请检查接口地址、模型名称、密钥和超时设置"},
+  {"id": "errors.llm_not_configured", "other": "尚未配置或启用智能添加所需的大模型"},
+  {"id": "errors.llm_vision_not_supported", "other": "当前大模型未开启图片识别，无法解析图片"},
+  {"id": "errors.llm_request_failed", "other": "调用大模型失败，请检查接口地址、模型名称和网络"},
+  {"id": "errors.llm_timeout", "other": "调用大模型超时，请稍后重试或增大超时时间"},
+  {"id": "errors.llm_response_invalid", "other": "大模型返回内容无法解析"},
+  {"id": "errors.smart_item_class_input_invalid", "other": "请至少填写文本或上传一张图片"},
+  {"id": "errors.smart_item_class_image_too_large", "other": "单张图片不能超过 5MB"},
+  {"id": "errors.smart_item_class_image_type_unsupported", "other": "仅支持 PNG、JPEG、WebP 图片"},
+  {"id": "errors.smart_item_class_image_dimensions", "other": "图片尺寸过大，宽高不能超过 12000 像素"},
+  {"id": "errors.smart_item_class_image_too_many", "other": "最多上传 4 张图片"},
+  {"id": "errors.smart_item_class_text_too_long", "other": "文本描述不能超过 10000 个字符"}
 ]

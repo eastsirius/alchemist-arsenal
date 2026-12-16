@@ -7,6 +7,19 @@
     class="arsenal-dialog class-dialog"
     @update:model-value="$emit('update:modelValue', $event)"
   >
+    <el-alert
+      v-if="activePrefill"
+      type="info"
+      :closable="false"
+      show-icon
+      :title="t('smartItemClass.prefillNotice')"
+      class="prefill-alert"
+    >
+      <ul v-if="activePrefill.warnings.length" class="prefill-warnings">
+        <li v-for="(warning, index) in activePrefill.warnings" :key="index">{{ warning }}</li>
+      </ul>
+    </el-alert>
+
     <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="submit">
       <div class="class-top">
         <ItemClassPreviewPicker
@@ -106,13 +119,18 @@ import { itemClassPreviewUrl, itemsApi } from '@/api/items'
 import { errorMessage } from '@/api/client'
 import MarkdownEditor from '@/components/markdown/MarkdownEditor.vue'
 import ItemClassPreviewPicker from './ItemClassPreviewPicker.vue'
+import type { SmartItemClassPrefill } from './smartPrefill'
 
-const props = defineProps<{
-  modelValue: boolean
-  workspaceId: number
-  itemClass: ItemClass | null
-  labelGroups: LabelGroup[]
-}>()
+const props = withDefaults(
+  defineProps<{
+    modelValue: boolean
+    workspaceId: number
+    itemClass: ItemClass | null
+    labelGroups: LabelGroup[]
+    prefill?: SmartItemClassPrefill | null
+  }>(),
+  { prefill: null },
+)
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void
@@ -136,6 +154,7 @@ const rules: FormRules = {
 }
 
 const isEdit = computed(() => props.itemClass !== null)
+const activePrefill = ref<SmartItemClassPrefill | null>(null)
 const pendingPreviewFile = ref<File | null>(null)
 const pendingPreviewUrl = ref('')
 const removeExistingPreview = ref(false)
@@ -172,20 +191,85 @@ function onPreviewRemoved() {
 
 onBeforeUnmount(clearPendingPreview)
 
+function prefillFromSmart() {
+  const prefill = props.prefill
+  if (!prefill) {
+    activePrefill.value = null
+    return
+  }
+  const fields = prefill.fields
+  form.name = fields.name ?? ''
+  form.description = fields.description ?? ''
+  form.detailMd = fields.detail_md ?? ''
+  form.priceYuan = (fields.unit_price_cents ?? 0) / 100
+  form.status = fields.status === 'out_of_stock' ? 'out_of_stock' : 'normal'
+  const availableTagIds = new Set<number>()
+  for (const group of props.labelGroups) {
+    for (const label of group.labels) availableTagIds.add(label.id)
+  }
+  form.tagIds = (fields.tag_ids || []).filter((id) => availableTagIds.has(id))
+  activePrefill.value = prefill
+  if (prefill.previewFile) {
+    pendingPreviewFile.value = prefill.previewFile
+    pendingPreviewUrl.value = URL.createObjectURL(prefill.previewFile)
+  }
+}
+
 watch(
   () => props.modelValue,
   (visible) => {
-    if (!visible) return
+    if (!visible) {
+      clearPendingPreview()
+      activePrefill.value = null
+      removeExistingPreview.value = false
+      return
+    }
     resetPreviewState()
-    form.name = props.itemClass?.name ?? ''
-    form.description = props.itemClass?.description ?? ''
-    form.detailMd = props.itemClass?.detail_md ?? ''
-    form.priceYuan = (props.itemClass?.unit_price_cents ?? 0) / 100
-    form.status =
-      props.itemClass?.status === 'out_of_stock' ? 'out_of_stock' : 'normal'
-    form.tagIds = props.itemClass?.tags.map((item) => item.id) ?? []
+    activePrefill.value = null
+    if (props.itemClass) {
+      form.name = props.itemClass.name
+      form.description = props.itemClass.description
+      form.detailMd = props.itemClass.detail_md ?? ''
+      form.priceYuan = props.itemClass.unit_price_cents / 100
+      form.status = props.itemClass.status === 'out_of_stock' ? 'out_of_stock' : 'normal'
+      form.tagIds = props.itemClass.tags.map((item) => item.id)
+    } else if (props.prefill) {
+      prefillFromSmart()
+    } else {
+      form.name = ''
+      form.description = ''
+      form.detailMd = ''
+      form.priceYuan = 0
+      form.status = 'normal'
+      form.tagIds = []
+    }
   },
 )
+
+async function uploadSmartAttachments(classId: number, prefill: SmartItemClassPrefill): Promise<void> {
+  let failed = 0
+  const text = prefill.text.trim()
+  if (text) {
+    try {
+      const textFile = new File([text], '物品信息文本.txt', {
+        type: 'text/plain;charset=utf-8',
+      })
+      await itemsApi.uploadAttachment(props.workspaceId, classId, textFile, textFile.name)
+    } catch {
+      failed += 1
+    }
+  }
+  for (const image of prefill.images) {
+    try {
+      await itemsApi.uploadAttachment(props.workspaceId, classId, image, image.name)
+    } catch {
+      failed += 1
+    }
+  }
+  if (failed > 0) {
+    ElMessage.warning(t('smartItemClass.attachmentsPartialFailed', { count: failed }))
+  }
+}
 
 async function submit() {
   if (!form.name.trim()) {
@@ -206,6 +290,7 @@ async function submit() {
       status: form.status,
       tag_ids: form.tagIds,
     }
+    const prefill = activePrefill.value
     const result = props.itemClass
       ? await itemsApi.updateClass(props.workspaceId, props.itemClass.id, payload)
       : await itemsApi.createClass(props.workspaceId, payload)
@@ -226,8 +311,12 @@ async function submit() {
         )
       }
     }
+    if (!props.itemClass && prefill) {
+      await uploadSmartAttachments(result.id, prefill)
+    }
     ElMessage.success(props.itemClass ? t('itemClass.updated') : t('itemClass.created'))
     clearPendingPreview()
+    activePrefill.value = null
     emit('saved', result)
     emit('update:modelValue', false)
   } catch (err) {
@@ -239,6 +328,17 @@ async function submit() {
 </script>
 
 <style scoped>
+.prefill-alert {
+  margin-bottom: 14px;
+}
+
+.prefill-warnings {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
 .class-top {
   display: flex;
   align-items: flex-start;
