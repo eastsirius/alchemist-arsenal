@@ -21,11 +21,12 @@ import (
 )
 
 const (
-	maxItemAttachmentBytes  = 10 * 1024 * 1024
-	maxItemPreviewBytes     = 2 * 1024 * 1024
-	maxItemPreviewDimension = 2048
-	maxAttachmentNameLength = 255
-	maxReferencePathLength  = 1024
+	maxItemAttachmentBytes      = 64 * 1024 * 1024
+	maxItemAttachmentOtherBytes = 10 * 1024 * 1024
+	maxItemPreviewBytes         = 2 * 1024 * 1024
+	maxItemPreviewDimension     = 2048
+	maxAttachmentNameLength     = 255
+	maxReferencePathLength      = 1024
 )
 
 // AttachmentContent 是附件文件读取结果。
@@ -126,18 +127,18 @@ func (s *Service) ListItemClassAttachments(ctx context.Context, user *model.User
 	return views, nil
 }
 
-// UploadItemClassAttachment 上传内建附件。
-func (s *Service) UploadItemClassAttachment(ctx context.Context, user *model.User, workspaceID, classID int64, name, filename string, data []byte) (*AttachmentView, error) {
+// UploadItemClassAttachment 上传内建附件，图片附件最大 64MB，其他附件最大 10MB。
+func (s *Service) UploadItemClassAttachment(ctx context.Context, user *model.User, workspaceID, classID int64, name, filename string, data io.Reader, size int64) (*AttachmentView, error) {
 	if _, err := s.requireWorkspaceAccess(ctx, user, workspaceID, true); err != nil {
 		return nil, err
 	}
 	if _, err := s.classForAttachment(ctx, workspaceID, classID, true); err != nil {
 		return nil, err
 	}
-	if len(data) == 0 {
+	if data == nil || size <= 0 {
 		return nil, apperr.ItemAttachmentInvalid
 	}
-	if len(data) > maxItemAttachmentBytes {
+	if size > maxItemAttachmentBytes {
 		return nil, apperr.ItemAttachmentTooLarge
 	}
 	displayName := strings.TrimSpace(name)
@@ -148,15 +149,31 @@ func (s *Service) UploadItemClassAttachment(ctx context.Context, user *model.Use
 	if err != nil {
 		return nil, err
 	}
-	mimeType := http.DetectContentType(data)
+	header := make([]byte, 512)
+	n, readErr := io.ReadFull(data, header)
+	if readErr != nil && !errors.Is(readErr, io.ErrUnexpectedEOF) && !errors.Is(readErr, io.EOF) {
+		return nil, apperr.ItemAttachmentInvalid
+	}
+	if n == 0 {
+		return nil, apperr.ItemAttachmentInvalid
+	}
+	mimeType := http.DetectContentType(header[:n])
 	if mimeType == "" {
 		mimeType = "application/octet-stream"
+	}
+	limit := int64(maxItemAttachmentOtherBytes)
+	if strings.HasPrefix(mimeType, "image/") {
+		limit = maxItemAttachmentBytes
+	}
+	if size > limit {
+		return nil, apperr.ItemAttachmentTooLarge
 	}
 	key, err := imageicon.RandomKey("item-attachments", workspaceID, safeExtension(filename))
 	if err != nil {
 		return nil, err
 	}
-	if err := s.storage.Put(ctx, key, bytes.NewReader(data), int64(len(data)), mimeType); err != nil {
+	reader := io.MultiReader(bytes.NewReader(header[:n]), data)
+	if err := s.storage.Put(ctx, key, reader, size, mimeType); err != nil {
 		return nil, err
 	}
 	item := &model.ItemClassAttachment{
@@ -166,7 +183,7 @@ func (s *Service) UploadItemClassAttachment(ctx context.Context, user *model.Use
 		Name:        displayName,
 		ObjectKey:   key,
 		Mime:        mimeType,
-		SizeBytes:   int64(len(data)),
+		SizeBytes:   size,
 		CreatedBy:   user.ID,
 	}
 	log := newItemLog(user, workspaceID, model.LogEntityItemClass, model.LogActionAttachmentAdd, "",

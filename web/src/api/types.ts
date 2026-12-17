@@ -418,12 +418,17 @@ export interface LabelTemplateUpdatePayload {
 }
 
 
+export type LLMConfigTemplate = 'deepseek' | 'custom'
+
 export interface LLMSettings {
   enabled: boolean
   base_url: string
   model: string
   vision_enabled: boolean
   timeout_seconds: number
+  max_context_tokens: number
+  max_output_tokens: number
+  config_template: LLMConfigTemplate
   has_api_key: boolean
   api_key_hint: string
 }
@@ -434,6 +439,9 @@ export interface LLMSettingsUpdatePayload {
   model: string
   vision_enabled: boolean
   timeout_seconds: number
+  max_context_tokens: number
+  max_output_tokens: number
+  config_template: LLMConfigTemplate
   api_key?: string
   clear_api_key?: boolean
 }
@@ -463,4 +471,32 @@ export interface SmartItemClassParseResult {
   class: SmartItemClassFields
   preview: SmartItemClassPreview
   warnings: string[]
+}
+
+export type SmartItemClassTaskStatus = 'pending' | 'running' | 'succeeded' | 'failed' | 'cancelled'
+
+export type SmartItemClassTaskStage = 'preparing' | 'slicing' | 'extracting' | 'merging' | 'done'
+
+export interface SmartItemClassTaskProgress {
+  total_frames: number
+  processed_frames: number
+  total_batches: number
+  processed_batches: number
+}
+
+export interface SmartItemClassTaskError {
+  code: string
+  message: string
+  message_key?: string
+}
+
+export interface SmartItemClassTask {
+  task_id: string
+  status: SmartItemClassTaskStatus
+  stage: SmartItemClassTaskStage
+  progress: SmartItemClassTaskProgress
+  result?: SmartItemClassParseResult
+  error?: SmartItemClassTaskError
+  created_at: string
+  updated_at: string
 }

@@ -16,8 +16,8 @@ import (
 const (
 	maxItemPreviewUploadBody    = 4 * 1024 * 1024
 	maxItemPreviewFileSize      = 2 * 1024 * 1024
-	maxItemAttachmentUploadBody = 12 * 1024 * 1024
-	maxItemAttachmentFileSize   = 10 * 1024 * 1024
+	maxItemAttachmentUploadBody = 80 * 1024 * 1024
+	maxItemAttachmentFileSize   = 64 * 1024 * 1024
 )
 
 func queryInt(c *gin.Context, key string) int64 {
@@ -304,17 +304,8 @@ func (h *Handler) uploadItemClassAttachment(c *gin.Context) {
 		return
 	}
 	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, maxItemAttachmentFileSize+1))
-	if err != nil {
-		h.abort(c, apperr.InvalidRequest)
-		return
-	}
-	if len(data) > maxItemAttachmentFileSize {
-		h.abort(c, apperr.ItemAttachmentTooLarge)
-		return
-	}
 	name := c.PostForm("name")
-	view, err := h.svc.UploadItemClassAttachment(c.Request.Context(), currentUser(c), wsID, classID, name, file.Filename, data)
+	view, err := h.svc.UploadItemClassAttachment(c.Request.Context(), currentUser(c), wsID, classID, name, file.Filename, f, file.Size)
 	if err != nil {
 		h.respondError(c, err)
 		return

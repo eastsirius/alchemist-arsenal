@@ -63,7 +63,13 @@ type llmChatResponse struct {
 		Message struct {
 			Content json.RawMessage `json:"content"`
 		} `json:"message"`
+		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
+}
+
+type llmChatResult struct {
+	Content      string
+	FinishReason string
 }
 
 func llmChatCompletionsURL(baseURL string) string {
@@ -113,6 +119,14 @@ func extractLLMContent(raw json.RawMessage) string {
 }
 
 func (s *Service) chatCompletion(ctx context.Context, options llmChatRequestOptions) (string, error) {
+	result, err := s.chatCompletionResult(ctx, options)
+	if err != nil {
+		return "", err
+	}
+	return result.Content, nil
+}
+
+func (s *Service) chatCompletionResult(ctx context.Context, options llmChatRequestOptions) (*llmChatResult, error) {
 	timeoutSeconds := options.TimeoutSeconds
 	if timeoutSeconds <= 0 {
 		timeoutSeconds = defaultLLMTimeoutSeconds
@@ -147,7 +161,7 @@ func (s *Service) chatCompletion(ctx context.Context, options llmChatRequestOpti
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {
-		return "", apperr.LLMRequestFailed
+		return nil, apperr.LLMRequestFailed
 	}
 
 	req, err := http.NewRequestWithContext(
@@ -157,7 +171,7 @@ func (s *Service) chatCompletion(ctx context.Context, options llmChatRequestOpti
 		bytes.NewReader(body),
 	)
 	if err != nil {
-		return "", apperr.LLMSettingsInvalid
+		return nil, apperr.LLMSettingsInvalid
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
@@ -168,9 +182,9 @@ func (s *Service) chatCompletion(ctx context.Context, options llmChatRequestOpti
 	resp, err := client.Do(req)
 	if err != nil {
 		if isLLMTimeoutError(err) {
-			return "", apperr.LLMTimeout
+			return nil, apperr.LLMTimeout
 		}
-		return "", apperr.LLMRequestFailed
+		return nil, apperr.LLMRequestFailed
 	}
 	defer resp.Body.Close()
 
@@ -178,21 +192,24 @@ func (s *Service) chatCompletion(ctx context.Context, options llmChatRequestOpti
 	raw, err := io.ReadAll(limited)
 	if err != nil {
 		if isLLMTimeoutError(err) {
-			return "", apperr.LLMTimeout
+			return nil, apperr.LLMTimeout
 		}
-		return "", apperr.LLMRequestFailed
+		return nil, apperr.LLMRequestFailed
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return "", apperr.LLMRequestFailed
+		return nil, apperr.LLMRequestFailed
 	}
 
 	var parsed llmChatResponse
 	if err := json.Unmarshal(raw, &parsed); err != nil || len(parsed.Choices) == 0 {
-		return "", apperr.LLMResponseInvalid
+		return nil, apperr.LLMResponseInvalid
 	}
 	content := extractLLMContent(parsed.Choices[0].Message.Content)
 	if content == "" {
-		return "", apperr.LLMResponseInvalid
+		return nil, apperr.LLMResponseInvalid
 	}
-	return content, nil
+	return &llmChatResult{
+		Content:      content,
+		FinishReason: parsed.Choices[0].FinishReason,
+	}, nil
 }

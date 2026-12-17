@@ -17,13 +17,16 @@ import (
 )
 
 type llmSettingsResp struct {
-	Enabled        bool   `json:"enabled"`
-	BaseURL        string `json:"base_url"`
-	Model          string `json:"model"`
-	VisionEnabled  bool   `json:"vision_enabled"`
-	TimeoutSeconds int    `json:"timeout_seconds"`
-	HasAPIKey      bool   `json:"has_api_key"`
-	APIKeyHint     string `json:"api_key_hint"`
+	Enabled          bool   `json:"enabled"`
+	BaseURL          string `json:"base_url"`
+	Model            string `json:"model"`
+	VisionEnabled    bool   `json:"vision_enabled"`
+	TimeoutSeconds   int    `json:"timeout_seconds"`
+	MaxContextTokens int    `json:"max_context_tokens"`
+	MaxOutputTokens  int    `json:"max_output_tokens"`
+	ConfigTemplate   string `json:"config_template"`
+	HasAPIKey        bool   `json:"has_api_key"`
+	APIKeyHint       string `json:"api_key_hint"`
 }
 
 type smartParseResp struct {

@@ -19,6 +19,16 @@
           <span class="llm-switch-hint">{{ t('system.llmEnabledHint') }}</span>
         </el-form-item>
 
+        <el-form-item :label="t('system.llmTemplate')">
+          <div class="llm-template-row">
+            <el-select v-model="form.config_template" style="width: 180px" @change="onTemplateChange">
+              <el-option :label="t('system.llmTemplateDeepSeek')" value="deepseek" />
+              <el-option :label="t('system.llmTemplateCustom')" value="custom" />
+            </el-select>
+            <span class="llm-field-hint">{{ t('system.llmTemplateHint') }}</span>
+          </div>
+        </el-form-item>
+
         <el-row :gutter="12">
           <el-col :xs="24" :md="12">
             <el-form-item :label="t('system.llmBaseUrl')" required>
@@ -26,6 +36,7 @@
                 v-model="form.base_url"
                 :placeholder="t('system.llmBaseUrlPlaceholder')"
                 clearable
+                @input="markCustom"
               />
             </el-form-item>
           </el-col>
@@ -35,6 +46,7 @@
                 v-model="form.model"
                 :placeholder="t('system.llmModelPlaceholder')"
                 clearable
+                @input="markCustom"
               />
             </el-form-item>
           </el-col>
@@ -68,7 +80,7 @@
           <el-col :xs="24" :md="12">
             <el-form-item :label="t('system.llmVision')">
               <div class="llm-vision-row">
-                <el-switch v-model="form.vision_enabled" />
+                <el-switch v-model="form.vision_enabled" @change="markCustom" />
                 <span class="llm-field-hint">{{ t('system.llmVisionHint') }}</span>
               </div>
             </el-form-item>
@@ -82,7 +94,39 @@
                 :step="5"
                 controls-position="right"
                 style="width: 180px"
+                @change="markCustom"
               />
+            </el-form-item>
+          </el-col>
+        </el-row>
+
+        <el-row :gutter="12">
+          <el-col :xs="24" :md="12">
+            <el-form-item :label="t('system.llmMaxContext')">
+              <el-input-number
+                v-model="form.max_context_tokens"
+                :min="4096"
+                :max="2000000"
+                :step="1024"
+                controls-position="right"
+                style="width: 220px"
+                @change="markCustom"
+              />
+              <p class="llm-field-hint">{{ t('system.llmMaxContextHint') }}</p>
+            </el-form-item>
+          </el-col>
+          <el-col :xs="24" :md="12">
+            <el-form-item :label="t('system.llmMaxOutput')">
+              <el-input-number
+                v-model="form.max_output_tokens"
+                :min="0"
+                :max="1000000"
+                :step="256"
+                controls-position="right"
+                style="width: 220px"
+                @change="markCustom"
+              />
+              <p class="llm-field-hint">{{ t('system.llmMaxOutputHint') }}</p>
             </el-form-item>
           </el-col>
         </el-row>
@@ -118,7 +162,7 @@ import {
   errorMessage,
 } from '@/api/client'
 import { llmSettingsApi } from '@/api/llm'
-import type { LLMSettings, LLMSettingsUpdatePayload } from '@/api/types'
+import type { LLMConfigTemplate, LLMSettings, LLMSettingsUpdatePayload } from '@/api/types'
 import { useAppStore } from '@/stores/app'
 
 const { t } = useI18n()
@@ -131,12 +175,24 @@ const savedHasKey = ref(false)
 const testOk = ref(false)
 const testMessage = ref('')
 
+const DEEPSEEK_PRESET = {
+  base_url: 'https://api.deepseek.com',
+  model: 'deepseek-flash',
+  vision_enabled: true,
+  timeout_seconds: 60,
+  max_context_tokens: 1000000,
+  max_output_tokens: 384000,
+} as const
+
 const form = reactive({
   enabled: false,
   base_url: '',
   model: '',
   vision_enabled: false,
   timeout_seconds: 60,
+  max_context_tokens: 131072,
+  max_output_tokens: 0,
+  config_template: 'custom' as LLMConfigTemplate,
   api_key: '',
   api_key_hint: '',
   clear_api_key: false,
@@ -156,10 +212,38 @@ function applySettings(settings: LLMSettings) {
   form.model = settings.model || ''
   form.vision_enabled = Boolean(settings.vision_enabled)
   form.timeout_seconds = settings.timeout_seconds || 60
+  form.max_context_tokens = settings.max_context_tokens || 131072
+  form.max_output_tokens = settings.max_output_tokens ?? 0
+  form.config_template = settings.config_template === 'deepseek' ? 'deepseek' : 'custom'
   form.api_key = ''
   form.api_key_hint = settings.api_key_hint || ''
   form.clear_api_key = false
   savedHasKey.value = Boolean(settings.has_api_key)
+}
+
+function applyDeepSeekPreset() {
+  form.base_url = DEEPSEEK_PRESET.base_url
+  form.model = DEEPSEEK_PRESET.model
+  form.vision_enabled = DEEPSEEK_PRESET.vision_enabled
+  form.timeout_seconds = DEEPSEEK_PRESET.timeout_seconds
+  form.max_context_tokens = DEEPSEEK_PRESET.max_context_tokens
+  form.max_output_tokens = DEEPSEEK_PRESET.max_output_tokens
+}
+
+function onTemplateChange(value: LLMConfigTemplate | string) {
+  if (value === 'deepseek') {
+    form.config_template = 'deepseek'
+    applyDeepSeekPreset()
+    ElMessage.success(t('system.llmTemplateApplied'))
+    return
+  }
+  form.config_template = 'custom'
+}
+
+function markCustom() {
+  if (form.config_template !== 'custom') {
+    form.config_template = 'custom'
+  }
 }
 
 async function load() {
@@ -190,6 +274,9 @@ function buildPayload(): LLMSettingsUpdatePayload {
     model: form.model.trim(),
     vision_enabled: form.vision_enabled,
     timeout_seconds: form.timeout_seconds,
+    max_context_tokens: form.max_context_tokens,
+    max_output_tokens: form.max_output_tokens,
+    config_template: form.config_template,
   }
   if (form.clear_api_key) {
     payload.clear_api_key = true
@@ -206,6 +293,24 @@ function validateForm(): boolean {
   }
   if (!/^https?:\/\//i.test(form.base_url.trim())) {
     ElMessage.warning(t('system.llmInvalidUrl'))
+    return false
+  }
+  if (form.max_context_tokens < 4096 || form.max_context_tokens > 2000000) {
+    ElMessage.warning(t('system.llmMaxContextInvalid'))
+    return false
+  }
+  if (
+    form.max_output_tokens !== 0 &&
+    (form.max_output_tokens < 256 || form.max_output_tokens > 1000000)
+  ) {
+    ElMessage.warning(t('system.llmMaxOutputInvalid'))
+    return false
+  }
+  if (
+    form.max_output_tokens > 0 &&
+    form.max_output_tokens >= form.max_context_tokens - 1024
+  ) {
+    ElMessage.warning(t('system.llmOutputTooLarge'))
     return false
   }
   const hasKey = savedHasKey.value && !form.clear_api_key
@@ -318,6 +423,17 @@ onMounted(load)
 }
 
 .llm-vision-row .llm-field-hint {
+  margin: 0;
+}
+
+.llm-template-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.llm-template-row .llm-field-hint {
   margin: 0;
 }
 

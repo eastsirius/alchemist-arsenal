@@ -139,16 +139,22 @@ APP Bearer 认证复用 `INVALID_CREDENTIALS`、`UNAUTHORIZED` 与 `RATE_LIMITED
 | 400 | `LABEL_TEMPLATE_BACKGROUND_DIMENSIONS` | 标签背景图片宽高与当前画布尺寸不一致 |
 | 400 | `LABEL_TEMPLATE_BACKGROUND_TOO_LARGE` | 标签背景图片超过 2MB |
 | 404 | `LABEL_TEMPLATE_BACKGROUND_NOT_FOUND` | 标签模版未设置上传背景或背景不存在 |
-| 400 | `LLM_SETTINGS_INVALID` | 大模型配置无效 |
+| 400 | `LLM_SETTINGS_INVALID` | 大模型配置无效（含上下文长度、输出长度校验） |
 | 400 | `LLM_NOT_CONFIGURED` | 尚未配置或启用智能添加所需大模型 |
 | 400 | `LLM_VISION_NOT_SUPPORTED` | 当前大模型未开启图片识别 |
 | 502 | `LLM_REQUEST_FAILED` | 调用大模型失败 |
 | 504 | `LLM_TIMEOUT` | 调用大模型超时 |
 | 502 | `LLM_RESPONSE_INVALID` | 大模型返回内容无法解析 |
 | 400 | `SMART_ITEM_CLASS_INPUT_INVALID` | 智能解析输入无效（需至少文本或图片） |
-| 400 | `SMART_ITEM_CLASS_IMAGE_TOO_LARGE` | 智能解析图片超过 5MB |
+| 400 | `SMART_ITEM_CLASS_IMAGE_TOO_LARGE` | 智能解析图片超过 64MB |
 | 400 | `SMART_ITEM_CLASS_IMAGE_TYPE_UNSUPPORTED` | 智能解析图片格式不支持 |
+| 400 | `SMART_ITEM_CLASS_IMAGE_DIMENSIONS` | 图片高度超过 100000 像素或总像素超过 1.6 亿，普通图片宽高不可超过 12000 像素 |
 | 400 | `SMART_ITEM_CLASS_IMAGE_TOO_MANY` | 智能解析图片超过 4 张 |
+| 400 | `SMART_ITEM_CLASS_IMAGE_TOO_MANY_FRAMES` | 长截图切片超过 128 帧 |
+| 400 | `SMART_ITEM_CLASS_LONG_IMAGE_REQUIRES_TASK` | 长截图需使用异步任务解析接口 |
+| 404 | `SMART_ITEM_CLASS_TASK_NOT_FOUND` | 解析任务不存在、已过期或不属于当前用户 |
+| 429 | `SMART_ITEM_CLASS_TASK_TOO_MANY` | 当前用户进行中的解析任务过多 |
+| 400 | `SMART_ITEM_CLASS_CONTEXT_TOO_SMALL` | 当前模型上下文配置过小，无法容纳本次输入 |
 | 400 | `SMART_ITEM_CLASS_TEXT_TOO_LONG` | 智能解析文本超过 10000 字符 |
 
 ## HTTP 状态码约定

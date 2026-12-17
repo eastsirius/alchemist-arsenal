@@ -54,12 +54,20 @@
         <el-skeleton :rows="5" animated />
       </div>
       <div v-else-if="previewing" class="preview-body">
-        <img
-          v-if="isImage(previewing)"
-          :src="previewAssetUrl"
-          class="preview-image"
-          :alt="previewing.name"
-        />
+        <template v-if="isImage(previewing)">
+          <div v-if="previewLongImage" class="preview-fallback">
+            <p>{{ t('attachment.longImagePreviewUnsupported') }}</p>
+            <el-button type="primary" @click="download(previewing)">
+              {{ t('attachment.download') }}
+            </el-button>
+          </div>
+          <img
+            v-else
+            :src="previewAssetUrl"
+            class="preview-image"
+            :alt="previewing.name"
+          />
+        </template>
         <iframe
           v-else-if="isPdf(previewing)"
           :src="previewAssetUrl"
@@ -116,6 +124,7 @@ import api, { errorMessage, needsAuthenticatedAssetFetch } from '@/api/client'
 import { useAssetUrl } from '@/platform/asset-url'
 import MarkdownView from '@/components/markdown/MarkdownView.vue'
 import EmptyState from '@/components/base/EmptyState.vue'
+import { readImageDimensions } from '@/utils/imageDimensions'
 
 const props = defineProps<{
   workspaceId: number
@@ -138,6 +147,7 @@ const referenceForm = reactive({ name: '', refPath: '' })
 const previewVisible = ref(false)
 const previewing = ref<Attachment | null>(null)
 const previewLoading = ref(false)
+const previewLongImage = ref(false)
 const previewText = ref('')
 const previewSource = computed(() => (previewing.value ? contentUrl(previewing.value) : ''))
 const previewAssetUrl = useAssetUrl(previewSource)
@@ -182,7 +192,10 @@ async function onFileChange(event: Event) {
   const file = input.files?.[0]
   input.value = ''
   if (!file) return
-  if (file.size > 10 * 1024 * 1024) {
+  const isImageFile =
+    file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp|heic|heif)$/i.test(file.name)
+  const maxBytes = isImageFile ? 64 * 1024 * 1024 : 10 * 1024 * 1024
+  if (file.size > maxBytes) {
     ElMessage.error(t('errors.item_attachment_too_large'))
     return
   }
@@ -221,6 +234,53 @@ async function submitReference() {
   }
 }
 
+async function readPreviewHeaderBlob(url: string): Promise<Blob> {
+  if (needsAuthenticatedAssetFetch()) {
+    const response = await api.get<Blob>(url, { responseType: 'blob' })
+    return response.data.slice(0, 512 * 1024)
+  }
+  const response = await fetch(url, {
+    credentials: 'include',
+    headers: { Range: 'bytes=0-524287' },
+  })
+  if (!response.ok && response.status !== 206) {
+    throw new Error(`HTTP ${response.status}`)
+  }
+  if (response.status === 206 || !response.body) {
+    const blob = await response.blob()
+    return blob.slice(0, 512 * 1024)
+  }
+  const reader = response.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    while (total < 512 * 1024) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (!value) continue
+      chunks.push(value)
+      total += value.byteLength
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined)
+  }
+  return new Blob(chunks as BlobPart[]).slice(0, 512 * 1024)
+}
+
+async function inspectLongImagePreview(item: Attachment): Promise<boolean> {
+  try {
+    const blob = await readPreviewHeaderBlob(contentUrl(item))
+    const dimensions = await readImageDimensions(blob)
+    if (!dimensions) return false
+    return (
+      dimensions.height > 10000 ||
+      dimensions.width * dimensions.height > 40000000
+    )
+  } catch {
+    return false
+  }
+}
+
 async function openPreview(item: Attachment) {
   if (!item.previewable) {
     download(item)
@@ -229,7 +289,20 @@ async function openPreview(item: Attachment) {
   previewing.value = item
   previewVisible.value = true
   previewText.value = ''
-  if (isImage(item) || isPdf(item)) return
+  previewLoading.value = false
+  previewLongImage.value = false
+  if (isPdf(item)) return
+  if (isImage(item)) {
+    previewLoading.value = true
+    try {
+      const blocked = await inspectLongImagePreview(item)
+      if (!previewVisible.value || previewing.value?.id !== item.id) return
+      previewLongImage.value = blocked
+    } finally {
+      previewLoading.value = false
+    }
+    return
+  }
   previewLoading.value = true
   try {
     if (needsAuthenticatedAssetFetch()) {

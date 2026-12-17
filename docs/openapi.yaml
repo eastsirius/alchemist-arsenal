@@ -1651,6 +1651,76 @@ paths:
         '504':
           $ref: '#/components/responses/Error'
 
+  /workspaces/{id}/smart-item-classes/parse-tasks:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      tags: [item]
+      summary: 创建长截图智能解析异步任务（管理员及以上）
+      description: 原图最多 4 张，单张不超过 64MB、请求体不超过 128MB；单张高度不超过 100000 像素且总像素不超过 1.6 亿；长截图由服务端自动切片并分批调用大模型。
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                text:
+                  type: string
+                  maxLength: 10000
+                images:
+                  type: array
+                  maxItems: 4
+                  items:
+                    type: string
+                    format: binary
+      responses:
+        '202':
+          description: 任务已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SmartItemClassTask'
+        '400':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+
+  /workspaces/{id}/smart-item-classes/parse-tasks/{taskId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [item]
+      summary: 查询智能解析任务状态（仅任务创建者）
+      responses:
+        '200':
+          description: 任务状态
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SmartItemClassTask'
+        '404':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags: [item]
+      summary: 取消智能解析任务（仅任务创建者）
+      responses:
+        '200':
+          description: 取消后的任务状态
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SmartItemClassTask'
+        '404':
+          $ref: '#/components/responses/Error'
+
   /workspaces/{id}/items/{itemId}:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -2000,6 +2070,16 @@ components:
           type: boolean
         timeout_seconds:
           type: integer
+        max_context_tokens:
+          type: integer
+          description: 最大上下文长度（Tokens）
+        max_output_tokens:
+          type: integer
+          description: 最大输出长度（Tokens），0 表示按上下文自动计算；DeepSeek 模板为 384000
+        config_template:
+          type: string
+          enum: [deepseek, custom]
+          description: 模型配置模板
         has_api_key:
           type: boolean
         api_key_hint:
@@ -2021,6 +2101,21 @@ components:
           type: integer
           minimum: 5
           maximum: 300
+        max_context_tokens:
+          type: integer
+          minimum: 4096
+          maximum: 2000000
+          default: 131072
+        max_output_tokens:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+          default: 0
+          description: 0 表示自动计算；非 0 时至少 256，且需为上下文保留至少 1024 Token
+        config_template:
+          type: string
+          enum: [deepseek, custom]
+          description: 选择 deepseek 会使用预置参数；参数偏离预置值时服务端自动保存为 custom
         api_key:
           type: string
           description: 留空且 clear_api_key=false 时保留已保存密钥
@@ -2078,6 +2173,52 @@ components:
           type: array
           items:
             type: string
+
+    SmartItemClassTaskProgress:
+      type: object
+      properties:
+        total_frames:
+          type: integer
+        processed_frames:
+          type: integer
+        total_batches:
+          type: integer
+        processed_batches:
+          type: integer
+
+    SmartItemClassTaskError:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        message_key:
+          type: string
+
+    SmartItemClassTask:
+      type: object
+      properties:
+        task_id:
+          type: string
+        status:
+          type: string
+          enum: [pending, running, succeeded, failed, cancelled]
+        stage:
+          type: string
+          enum: [preparing, slicing, extracting, merging, done]
+        progress:
+          $ref: '#/components/schemas/SmartItemClassTaskProgress'
+        result:
+          $ref: '#/components/schemas/SmartItemClassParseResult'
+        error:
+          $ref: '#/components/schemas/SmartItemClassTaskError'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
 
     WorkspaceStats:
       type: object

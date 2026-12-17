@@ -27,28 +27,157 @@ const (
 	maxLLMBaseURLLength      = 512
 	maxLLMModelLength        = 128
 	maxLLMAPIKeyLength       = 4096
+
+	defaultLLMContextTokens = 131072
+	minLLMContextTokens     = 4096
+	maxLLMContextTokens     = 2000000
+	minLLMOutputTokens      = 256
+	maxLLMOutputTokens      = 1000000
+
+	llmTemplateDeepSeek = "deepseek"
+	llmTemplateCustom   = "custom"
+
+	deepSeekBaseURL        = "https://api.deepseek.com"
+	deepSeekModel          = "deepseek-flash"
+	deepSeekVisionEnabled  = true
+	deepSeekTimeoutSeconds = 60
+	deepSeekMaxContext     = 1000000
+	deepSeekMaxOutput      = 384000
 )
 
 // LLMSettingsView 是对外返回的大模型配置（密钥脱敏）。
 type LLMSettingsView struct {
-	Enabled        bool   `json:"enabled"`
-	BaseURL        string `json:"base_url"`
-	Model          string `json:"model"`
-	VisionEnabled  bool   `json:"vision_enabled"`
-	TimeoutSeconds int    `json:"timeout_seconds"`
-	HasAPIKey      bool   `json:"has_api_key"`
-	APIKeyHint     string `json:"api_key_hint"`
+	Enabled          bool   `json:"enabled"`
+	BaseURL          string `json:"base_url"`
+	Model            string `json:"model"`
+	VisionEnabled    bool   `json:"vision_enabled"`
+	TimeoutSeconds   int    `json:"timeout_seconds"`
+	MaxContextTokens int    `json:"max_context_tokens"`
+	MaxOutputTokens  int    `json:"max_output_tokens"`
+	ConfigTemplate   string `json:"config_template"`
+	HasAPIKey        bool   `json:"has_api_key"`
+	APIKeyHint       string `json:"api_key_hint"`
 }
 
 // LLMSettingsInput 是保存/测试大模型配置的请求体。
 type LLMSettingsInput struct {
-	Enabled        bool   `json:"enabled"`
-	BaseURL        string `json:"base_url"`
-	Model          string `json:"model"`
-	VisionEnabled  bool   `json:"vision_enabled"`
-	TimeoutSeconds int    `json:"timeout_seconds"`
-	APIKey         string `json:"api_key"`
-	ClearAPIKey    bool   `json:"clear_api_key"`
+	Enabled          bool   `json:"enabled"`
+	BaseURL          string `json:"base_url"`
+	Model            string `json:"model"`
+	VisionEnabled    bool   `json:"vision_enabled"`
+	TimeoutSeconds   int    `json:"timeout_seconds"`
+	MaxContextTokens int    `json:"max_context_tokens"`
+	MaxOutputTokens  int    `json:"max_output_tokens"`
+	ConfigTemplate   string `json:"config_template"`
+	APIKey           string `json:"api_key"`
+	ClearAPIKey      bool   `json:"clear_api_key"`
+}
+
+type llmTokenBudgets struct {
+	ContextTokens    int
+	MaxOutputTokens  int
+	PartialMaxTokens int
+	MergeMaxTokens   int
+	SingleMaxTokens  int
+	MaxInputTokens   int
+}
+
+func clampInt(value, low, high int) int {
+	if value < low {
+		return low
+	}
+	if value > high {
+		return high
+	}
+	return value
+}
+
+func normalizeLLMTemplate(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case llmTemplateDeepSeek:
+		return llmTemplateDeepSeek
+	default:
+		return llmTemplateCustom
+	}
+}
+
+func matchesDeepSeekPreset(baseURL, modelName string, vision bool, timeout, maxContext, maxOutput int) bool {
+	return baseURL == deepSeekBaseURL &&
+		modelName == deepSeekModel &&
+		vision == deepSeekVisionEnabled &&
+		timeout == deepSeekTimeoutSeconds &&
+		maxContext == deepSeekMaxContext &&
+		maxOutput == deepSeekMaxOutput
+}
+
+func normalizeLLMContextTokens(value int) (int, error) {
+	if value == 0 {
+		return defaultLLMContextTokens, nil
+	}
+	if value < minLLMContextTokens || value > maxLLMContextTokens {
+		return 0, apperr.LLMSettingsInvalid
+	}
+	return value, nil
+}
+
+func normalizeLLMOutputTokens(value int) (int, error) {
+	if value == 0 {
+		return 0, nil
+	}
+	if value < minLLMOutputTokens || value > maxLLMOutputTokens {
+		return 0, apperr.LLMSettingsInvalid
+	}
+	return value, nil
+}
+
+func validateLLMContextOutput(maxContext, maxOutput int) error {
+	if maxOutput > 0 && (maxOutput >= maxContext || maxContext-maxOutput < 1024) {
+		return apperr.LLMSettingsInvalid
+	}
+	return nil
+}
+
+func resolveLLMTokenBudgets(setting *model.LLMSetting) llmTokenBudgets {
+	contextTokens := defaultLLMContextTokens
+	maxOutputConfig := 0
+	if setting != nil {
+		if setting.MaxContextTokens > 0 {
+			contextTokens = setting.MaxContextTokens
+		}
+		if setting.MaxOutputTokens > 0 {
+			maxOutputConfig = setting.MaxOutputTokens
+		}
+	}
+	maxOutput := maxOutputConfig
+	if maxOutput == 0 {
+		maxOutput = clampInt(contextTokens/8, 1024, 8192)
+	}
+	if maxOutput > contextTokens-512 {
+		maxOutput = max(256, contextTokens-512)
+	}
+	margin := max(512, contextTokens/20)
+	maxInput := contextTokens - maxOutput - margin
+	if maxInput < 512 {
+		maxInput = 512
+	}
+	partial := clampInt(maxOutput/2, 2048, 32768)
+	if partial > maxOutput {
+		partial = maxOutput
+	}
+	return llmTokenBudgets{
+		ContextTokens:    contextTokens,
+		MaxOutputTokens:  maxOutput,
+		PartialMaxTokens: partial,
+		MergeMaxTokens:   maxOutput,
+		SingleMaxTokens:  maxOutput,
+		MaxInputTokens:   maxInput,
+	}
+}
+
+func smartDetailCharLimits(budgets llmTokenBudgets) (partialChars, mergeChars int) {
+	partialChars = clampInt(budgets.PartialMaxTokens/2, 200, 800)
+	mergeChars = clampInt(budgets.MergeMaxTokens/4, 400, 2500)
+	return partialChars, mergeChars
 }
 
 // LLMTestResult 是测试连接结果。
@@ -209,20 +338,38 @@ func (s *Service) loadLLMSetting(ctx context.Context) (*model.LLMSetting, error)
 
 func llmSettingView(setting *model.LLMSetting) LLMSettingsView {
 	if setting == nil {
-		return LLMSettingsView{TimeoutSeconds: defaultLLMTimeoutSeconds}
+		return LLMSettingsView{
+			Enabled:          false,
+			BaseURL:          deepSeekBaseURL,
+			Model:            deepSeekModel,
+			VisionEnabled:    deepSeekVisionEnabled,
+			TimeoutSeconds:   deepSeekTimeoutSeconds,
+			MaxContextTokens: deepSeekMaxContext,
+			MaxOutputTokens:  deepSeekMaxOutput,
+			ConfigTemplate:   llmTemplateDeepSeek,
+			HasAPIKey:        false,
+		}
 	}
 	timeout := setting.TimeoutSeconds
 	if timeout <= 0 {
 		timeout = defaultLLMTimeoutSeconds
 	}
+	maxContext := setting.MaxContextTokens
+	if maxContext <= 0 {
+		maxContext = defaultLLMContextTokens
+	}
+	template := normalizeLLMTemplate(setting.ConfigTemplate)
 	return LLMSettingsView{
-		Enabled:        setting.Enabled,
-		BaseURL:        setting.BaseURL,
-		Model:          setting.Model,
-		VisionEnabled:  setting.VisionEnabled,
-		TimeoutSeconds: timeout,
-		HasAPIKey:      setting.APIKeyCipher != "",
-		APIKeyHint:     setting.APIKeyHint,
+		Enabled:          setting.Enabled,
+		BaseURL:          setting.BaseURL,
+		Model:            setting.Model,
+		VisionEnabled:    setting.VisionEnabled,
+		TimeoutSeconds:   timeout,
+		MaxContextTokens: maxContext,
+		MaxOutputTokens:  setting.MaxOutputTokens,
+		ConfigTemplate:   template,
+		HasAPIKey:        setting.APIKeyCipher != "",
+		APIKeyHint:       setting.APIKeyHint,
 	}
 }
 
@@ -255,6 +402,30 @@ func (s *Service) UpdateLLMSettings(ctx context.Context, user *model.User, in LL
 	timeout, err := normalizeLLMTimeout(in.TimeoutSeconds)
 	if err != nil {
 		return nil, err
+	}
+	maxContext, err := normalizeLLMContextTokens(in.MaxContextTokens)
+	if err != nil {
+		return nil, err
+	}
+	maxOutput, err := normalizeLLMOutputTokens(in.MaxOutputTokens)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateLLMContextOutput(maxContext, maxOutput); err != nil {
+		return nil, err
+	}
+	templateRaw := strings.ToLower(strings.TrimSpace(in.ConfigTemplate))
+	if templateRaw == "" {
+		if matchesDeepSeekPreset(baseURL, modelName, in.VisionEnabled, timeout, maxContext, maxOutput) {
+			templateRaw = llmTemplateDeepSeek
+		} else {
+			templateRaw = llmTemplateCustom
+		}
+	} else if templateRaw != llmTemplateDeepSeek && templateRaw != llmTemplateCustom {
+		return nil, apperr.LLMSettingsInvalid
+	}
+	if templateRaw == llmTemplateDeepSeek && !matchesDeepSeekPreset(baseURL, modelName, in.VisionEnabled, timeout, maxContext, maxOutput) {
+		templateRaw = llmTemplateCustom
 	}
 
 	existing, err := s.loadLLMSetting(ctx)
@@ -293,6 +464,9 @@ func (s *Service) UpdateLLMSettings(ctx context.Context, user *model.User, in LL
 	setting.Model = modelName
 	setting.VisionEnabled = in.VisionEnabled
 	setting.TimeoutSeconds = timeout
+	setting.MaxContextTokens = maxContext
+	setting.MaxOutputTokens = maxOutput
+	setting.ConfigTemplate = templateRaw
 	setting.UpdatedBy = user.ID
 	setting.UpdatedAt = time.Now().UTC()
 	if err := s.store.SaveLLMSetting(ctx, setting); err != nil {
@@ -317,6 +491,17 @@ func (s *Service) TestLLMSettings(ctx context.Context, user *model.User, in LLMS
 	}
 	timeout, err := normalizeLLMTimeout(in.TimeoutSeconds)
 	if err != nil {
+		return nil, err
+	}
+	maxContext, err := normalizeLLMContextTokens(in.MaxContextTokens)
+	if err != nil {
+		return nil, err
+	}
+	maxOutput, err := normalizeLLMOutputTokens(in.MaxOutputTokens)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateLLMContextOutput(maxContext, maxOutput); err != nil {
 		return nil, err
 	}
 	apiKey := strings.TrimSpace(in.APIKey)

@@ -73,7 +73,9 @@ export const itemsApi = {
     if (name) form.append('name', name)
     form.append('file', file)
     return api
-      .post<Attachment>(`/workspaces/${workspaceId}/item-classes/${classId}/attachments`, form)
+      .post<Attachment>(`/workspaces/${workspaceId}/item-classes/${classId}/attachments`, form, {
+        timeout: 600000,
+      })
       .then((r) => r.data)
   },
   addReferenceAttachment(

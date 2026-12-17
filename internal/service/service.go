@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"log/slog"
+	"path/filepath"
 	"sync"
 
 	"gitee.com/eastsirius/alchemist-arsenal/internal/config"
@@ -32,17 +34,29 @@ func (s *SuperAdminState) Set(v bool) {
 
 // Service 聚合业务逻辑。
 type Service struct {
-	store   *store.Store
-	cfg     config.Config
-	i18n    *bizI18n.Service
-	storage objectstore.Store
-	super   SuperAdminState
-	locks   sync.Map // userID -> *sync.Mutex
+	store      *store.Store
+	cfg        config.Config
+	i18n       *bizI18n.Service
+	storage    objectstore.Store
+	super      SuperAdminState
+	locks      sync.Map // userID -> *sync.Mutex
+	smartTasks *smartParseTaskManager
+	log        *slog.Logger
 }
 
 // New 创建业务服务。
-func New(st *store.Store, cfg config.Config, i18nSvc *bizI18n.Service, storage objectstore.Store) *Service {
-	return &Service{store: st, cfg: cfg, i18n: i18nSvc, storage: storage}
+func New(st *store.Store, cfg config.Config, i18nSvc *bizI18n.Service, storage objectstore.Store, log *slog.Logger) *Service {
+	if log == nil {
+		log = slog.Default()
+	}
+	return &Service{
+		store:      st,
+		cfg:        cfg,
+		i18n:       i18nSvc,
+		storage:    storage,
+		smartTasks: newSmartParseTaskManager(filepath.Join(cfg.DataDir, "tmp", "smart-parse")),
+		log:        log,
+	}
 }
 
 // Store 返回数据访问对象。

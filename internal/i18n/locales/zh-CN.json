@@ -99,9 +99,14 @@
   {"id": "errors.llm_timeout", "other": "调用大模型超时，请稍后重试或增大超时时间"},
   {"id": "errors.llm_response_invalid", "other": "大模型返回内容无法解析"},
   {"id": "errors.smart_item_class_input_invalid", "other": "请至少填写文本或上传一张图片"},
-  {"id": "errors.smart_item_class_image_too_large", "other": "单张图片不能超过 5MB"},
+  {"id": "errors.smart_item_class_image_too_large", "other": "单张图片不能超过 64MB"},
   {"id": "errors.smart_item_class_image_type_unsupported", "other": "仅支持 PNG、JPEG、WebP 图片"},
-  {"id": "errors.smart_item_class_image_dimensions", "other": "图片尺寸过大，宽高不能超过 12000 像素"},
+  {"id": "errors.smart_item_class_image_dimensions", "other": "图片尺寸超出支持范围，高度不能超过 100000 像素且总像素不能超过 1.6 亿"},
   {"id": "errors.smart_item_class_image_too_many", "other": "最多上传 4 张图片"},
-  {"id": "errors.smart_item_class_text_too_long", "other": "文本描述不能超过 10000 个字符"}
+  {"id": "errors.smart_item_class_text_too_long", "other": "文本描述不能超过 10000 个字符"},
+  {"id": "errors.smart_item_class_image_too_many_frames", "other": "长截图分段数量过多，请裁剪后重试"},
+  {"id": "errors.smart_item_class_long_image_requires_task", "other": "长截图需要使用异步任务解析"},
+  {"id": "errors.smart_item_class_task_not_found", "other": "解析任务不存在或已过期"},
+  {"id": "errors.smart_item_class_task_too_many", "other": "进行中的解析任务过多，请稍后再试"},
+  {"id": "errors.smart_item_class_context_too_small", "other": "当前模型上下文配置过小，无法处理该输入，请调大最大上下文长度"}
 ]

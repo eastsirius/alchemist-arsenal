@@ -115,8 +115,9 @@
 - 新增物品创建即入库，必须选择容器；一次支持创建 1–100 件
 - 附属允许链式，有效容器与出库状态继承根物品，禁止成环；取消附属时需重设状态、容器与出库状态
 - 物品与物品类均不提供删除，只能废弃；默认隐藏废弃条目，可勾选“查看已废弃”
-- 智能添加物品类：平台管理员在系统设置配置 OpenAI 兼容大模型（Base URL、模型、API Key 等，API Key 加密存储且接口脱敏）；有管理权限的用户可上传文本（≤10000 字）与图片（≤4 张、单张 ≤5MB）调用解析接口，结果预填新建物品类表单并二次确认；模型可返回预览图裁切框，后端从对应图片截取主物品作为预览图；创建成功后原始文本保存为文本附件、原始图片逐张保存为图片附件
-- 附件：内建附件 ≤10MB，图片/PDF/文本/Markdown 可预览；引用附件仅记录名称与路径/URL；预览图 ≤2MB
+- 智能添加物品类：平台管理员在系统设置配置 OpenAI 兼容大模型（Base URL、模型、API Key、最大上下文长度、最大输出长度等，API Key 加密存储且接口脱敏）；配置支持 DeepSeek 与自定义模板，DeepSeek 模板预置 Base URL、`deepseek-flash`、图片识别、1,000,000 上下文、384,000 最大输出和 60 秒超时，修改任一模型参数自动切换为自定义；服务端按上下文动态计算输入/输出预算，并在截断或非法响应时自动精简重试一次；有管理权限的用户可上传文本（≤10000 字）与图片（≤4 张、单张 ≤64MB）调用解析接口，结果预填新建物品类表单并二次确认；模型可返回预览图裁切框，后端从对应图片截取主物品作为预览图；创建成功后原始文本保存为文本附件、原始图片逐张保存为图片附件
+- 长截图支持：高度 > 2048 且高宽比 ≥ 2.4 视为长截图，支持最高 100000 像素、总像素 ≤ 1.6 亿；前端只读取文件头判断尺寸并提交异步任务，服务端按宽度不变、高度约 1600px、重叠 160px 切片（最多 128 帧，跳过空白帧），按每批最多 4 帧并发 3 路调用大模型提取局部结果，再通过一次纯文本汇总生成最终物品类字段和预览图；长图解码单并发控制，任务完成后清理临时文件并保留状态 30 分钟
+- 附件：图片附件 ≤64MB，其他内建附件 ≤10MB，图片/PDF/文本/Markdown 可预览（超长图片禁止内嵌预览）；引用附件仅记录名称与路径/URL；预览图 ≤2MB
 - 操作日志为追加式，记录字段级变更、操作者快照，以及出库/废弃备注
 
 ## 七、超级管理员模式
@@ -189,7 +190,7 @@
 - 容器：`GET/POST /workspaces/{id}/containers`、`PATCH/DELETE /workspaces/{id}/containers/{containerId}`、`POST /workspaces/{id}/containers/{containerId}/move`
 - 容器类型图标：`GET/POST /workspaces/{id}/container-icons`、`GET/DELETE /workspaces/{id}/container-icons/{iconId}`、`GET /system/container-icons`
 - 物品类：`GET/POST /workspaces/{id}/item-classes`、`GET/PATCH /workspaces/{id}/item-classes/{classId}`、`POST .../deprecate|restore`
-- 智能添加物品类：`POST /workspaces/{id}/smart-item-classes/parse`
+- 智能添加物品类：`POST /workspaces/{id}/smart-item-classes/parse`（普通图片同步解析）、`POST /workspaces/{id}/smart-item-classes/parse-tasks`、`GET/DELETE /workspaces/{id}/smart-item-classes/parse-tasks/{taskId}`（长截图异步任务）
 - 物品类附件与预览图：`GET/POST /workspaces/{id}/item-classes/{classId}/attachments`、`POST .../attachments/reference`、`GET/DELETE .../attachments/{attachmentId}`、`POST/GET/DELETE .../preview`
 - 物品：`GET/POST /workspaces/{id}/items`、`POST /workspaces/{id}/items/with-class`、`GET/PATCH /workspaces/{id}/items/{itemId}`、`POST .../stock-in|stock-out|attach|detach|deprecate|restore`
 - 操作日志：`GET /workspaces/{id}/items/{itemId}/logs`、`GET /workspaces/{id}/item-classes/{classId}/logs`

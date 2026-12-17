@@ -23,18 +23,6 @@ import (
 	"gitee.com/eastsirius/alchemist-arsenal/internal/model"
 )
 
-const (
-	maxSmartItemClassTextLength = 10000
-	maxSmartItemClassImages     = 4
-	maxSmartItemClassImageBytes = 5 * 1024 * 1024
-	maxSmartInputImageDimension = 12000
-	maxSmartPreviewBytes        = 2 * 1024 * 1024
-	maxSmartPreviewDimension    = 2048
-	maxSmartPreviewWarnings     = 20
-	smartPreviewBoxMinSide      = 0.03
-	smartPreviewPaddingRatio    = 0.03
-)
-
 // SmartItemClassImage 是上传的物品类信息图片。
 type SmartItemClassImage struct {
 	Filename string
@@ -82,16 +70,25 @@ type smartLabelOption struct {
 	Name     string
 }
 
+type smartRawFields struct {
+	Name        json.RawMessage `json:"name"`
+	Description json.RawMessage `json:"description"`
+	DetailMD    json.RawMessage `json:"detail_md"`
+	UnitPrice   json.RawMessage `json:"unit_price"`
+	Status      json.RawMessage `json:"status"`
+	TagIDs      json.RawMessage `json:"tag_ids"`
+	Warnings    json.RawMessage `json:"warnings"`
+}
+
 type smartParseRawResponse struct {
-	Name               json.RawMessage `json:"name"`
-	Description        json.RawMessage `json:"description"`
-	DetailMD           json.RawMessage `json:"detail_md"`
-	UnitPrice          json.RawMessage `json:"unit_price"`
-	Status             json.RawMessage `json:"status"`
-	TagIDs             json.RawMessage `json:"tag_ids"`
+	smartRawFields
 	PreviewSourceIndex json.RawMessage `json:"preview_source_index"`
 	PreviewBox         json.RawMessage `json:"preview_box"`
-	Warnings           json.RawMessage `json:"warnings"`
+}
+
+type smartMergeRawResponse struct {
+	smartRawFields
+	PreviewCandidateID json.RawMessage `json:"preview_candidate_id"`
 }
 
 func (s *Service) workspaceLabelOptions(ctx context.Context, workspaceID int64) ([]smartLabelOption, map[int64]struct{}, error) {
@@ -117,6 +114,7 @@ func (s *Service) workspaceLabelOptions(ctx context.Context, workspaceID int64) 
 func buildSmartItemClassSystemPrompt(labels []smartLabelOption) string {
 	var b strings.Builder
 	b.WriteString("你是一个物品管理系统的“物品类信息提取助手”。请根据用户提供的物品信息文本和图片，提取并整理物品类的基础信息。\n")
+	b.WriteString("如果提供了多张图片，它们可能是同一张长截图从上到下的连续片段，内容可能存在重叠，请综合全部图片合并提取，避免重复和遗漏。\n")
 	b.WriteString("只输出一个 JSON 对象，不要输出 Markdown 代码块、解释或其他文字。\n")
 	b.WriteString("JSON 字段定义：\n")
 	b.WriteString("- name：物品类名称，简洁清晰，保留型号、规格等关键信息；\n")
@@ -128,15 +126,19 @@ func buildSmartItemClassSystemPrompt(labels []smartLabelOption) string {
 	b.WriteString("- preview_source_index：预览图来源图片的序号（从 0 开始），无图片时输出 0；\n")
 	b.WriteString("- preview_box：预览图裁切框，格式为 [x, y, width, height]，均为 0-1 之间的归一化数值，框选最主要的物品主体；无图片或无法判断时输出 null；\n")
 	b.WriteString("- warnings：需要提醒用户的信息数组，没有时输出 []。\n\n")
+	writeSmartLabelList(&b, labels)
+	return b.String()
+}
+
+func writeSmartLabelList(b *strings.Builder, labels []smartLabelOption) {
 	b.WriteString("当前工作空间可匹配的标签列表：\n")
 	if len(labels) == 0 {
 		b.WriteString("（当前工作空间没有可用标签，tag_ids 必须返回 []）\n")
-	} else {
-		for _, label := range labels {
-			fmt.Fprintf(&b, "- id=%d 类型=%s 名称=%s\n", label.ID, label.TypeName, label.Name)
-		}
+		return
 	}
-	return b.String()
+	for _, label := range labels {
+		fmt.Fprintf(b, "- id=%d 类型=%s 名称=%s\n", label.ID, label.TypeName, label.Name)
+	}
 }
 
 func buildSmartItemClassUserText(text string, imageCount int) string {
@@ -153,27 +155,110 @@ func buildSmartItemClassUserText(text string, imageCount int) string {
 	}
 }
 
-func extractSmartJSONObject(content string) (string, error) {
-	trimmed := strings.TrimSpace(content)
-	if strings.HasPrefix(trimmed, "```") {
-		lines := strings.Split(trimmed, "\n")
-		if len(lines) >= 2 {
-			trimmed = strings.Join(lines[1:], "\n")
-			if idx := strings.LastIndex(trimmed, "```"); idx >= 0 {
-				trimmed = trimmed[:idx]
+func stripSmartThinkBlocks(content string) string {
+	for {
+		start := strings.Index(content, "<think>")
+		if start < 0 {
+			break
+		}
+		rest := content[start+len("<think>"):]
+		end := strings.Index(rest, "</think>")
+		if end < 0 {
+			content = content[:start]
+			break
+		}
+		content = content[:start] + rest[end+len("</think>"):]
+	}
+	return content
+}
+
+func findBalancedJSONObject(content string, start int) (string, bool) {
+	depth := 0
+	inString := false
+	escaped := false
+	for i := start; i < len(content); i++ {
+		ch := content[i]
+		if inString {
+			if escaped {
+				escaped = false
+				continue
+			}
+			if ch == '\\' {
+				escaped = true
+				continue
+			}
+			if ch == '"' {
+				inString = false
+			}
+			continue
+		}
+		switch ch {
+		case '"':
+			inString = true
+		case '{':
+			depth++
+		case '}':
+			depth--
+			if depth == 0 {
+				candidate := content[start : i+1]
+				if json.Valid([]byte(candidate)) {
+					return candidate, true
+				}
+				return "", false
 			}
 		}
 	}
-	start := strings.Index(trimmed, "{")
-	end := strings.LastIndex(trimmed, "}")
-	if start < 0 || end < start {
-		return "", apperr.LLMResponseInvalid
+	return "", false
+}
+
+func extractSmartJSONObject(content string) (string, error) {
+	trimmed := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(content), "\ufeff"))
+	trimmed = stripSmartThinkBlocks(trimmed)
+	for i := 0; i < len(trimmed); i++ {
+		if trimmed[i] != '{' {
+			continue
+		}
+		if object, ok := findBalancedJSONObject(trimmed, i); ok {
+			return object, nil
+		}
 	}
-	object := trimmed[start : end+1]
-	if !json.Valid([]byte(object)) {
-		return "", apperr.LLMResponseInvalid
+	return "", apperr.LLMResponseInvalid
+}
+
+func estimateSmartTokens(text string) int {
+	ascii := 0
+	nonASCII := 0
+	for _, r := range text {
+		if r <= 0x7f {
+			ascii++
+		} else {
+			nonASCII++
+		}
 	}
-	return object, nil
+	return nonASCII + (ascii+2)/3
+}
+
+func previewSmartContent(content string) string {
+	runes := []rune(content)
+	if len(runes) <= 500 {
+		return content
+	}
+	return string(runes[:300]) + " ... " + string(runes[len(runes)-150:])
+}
+
+func (s *Service) logSmartParseWarning(stage string, err error, finishReason, content string, extra ...any) {
+	if s.log == nil {
+		return
+	}
+	args := []any{
+		"stage", stage,
+		"error", err,
+		"finish_reason", finishReason,
+		"content_len", len(content),
+		"content_preview", previewSmartContent(content),
+	}
+	args = append(args, extra...)
+	s.log.Warn("大模型解析响应无效", args...)
 }
 
 func parseJSONString(raw json.RawMessage) string {
@@ -468,84 +553,7 @@ func buildSmartPreview(images []preparedSmartImage, sourceIndex int, sourceIndex
 	}, warnings
 }
 
-// ParseSmartItemClass 调用大模型解析物品类信息并截取预览图。
-func (s *Service) ParseSmartItemClass(ctx context.Context, user *model.User, workspaceID int64, in SmartItemClassParseInput) (*SmartItemClassParseResult, error) {
-	if _, err := s.requireWorkspaceAccess(ctx, user, workspaceID, true); err != nil {
-		return nil, err
-	}
-	text := strings.TrimSpace(in.Text)
-	if utf8.RuneCountInString(text) > maxSmartItemClassTextLength {
-		return nil, apperr.SmartItemClassTextTooLong
-	}
-	if len(in.Images) > maxSmartItemClassImages {
-		return nil, apperr.SmartItemClassImageTooMany
-	}
-	if text == "" && len(in.Images) == 0 {
-		return nil, apperr.SmartItemClassInputInvalid
-	}
-
-	prepared := make([]preparedSmartImage, 0, len(in.Images))
-	for _, image := range in.Images {
-		if len(image.Data) == 0 {
-			return nil, apperr.SmartItemClassImageTypeInvalid
-		}
-		if len(image.Data) > maxSmartItemClassImageBytes {
-			return nil, apperr.SmartItemClassImageTooLarge
-		}
-		mimeType, _, ok := imageicon.Detect(image.Data)
-		if !ok {
-			return nil, apperr.SmartItemClassImageTypeInvalid
-		}
-		cfg, err := imageicon.DecodeConfig(image.Data)
-		if err != nil || cfg.Width <= 0 || cfg.Height <= 0 {
-			return nil, apperr.SmartItemClassImageTypeInvalid
-		}
-		if cfg.Width > maxSmartInputImageDimension || cfg.Height > maxSmartInputImageDimension {
-			return nil, apperr.SmartItemClassImageDimensions
-		}
-		prepared = append(prepared, preparedSmartImage{Mime: mimeType, Data: image.Data})
-	}
-
-	setting, apiKey, err := s.activeLLMSetting(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if len(prepared) > 0 && !setting.VisionEnabled {
-		return nil, apperr.LLMVisionNotSupported
-	}
-
-	labelOptions, labelSet, err := s.workspaceLabelOptions(ctx, workspaceID)
-	if err != nil {
-		return nil, err
-	}
-	chatImages := make([]llmChatImage, 0, len(prepared))
-	for _, image := range prepared {
-		chatImages = append(chatImages, llmChatImage{Mime: image.Mime, Data: image.Data})
-	}
-	content, err := s.chatCompletion(ctx, llmChatRequestOptions{
-		BaseURL:        setting.BaseURL,
-		APIKey:         apiKey,
-		Model:          setting.Model,
-		TimeoutSeconds: setting.TimeoutSeconds,
-		SystemPrompt:   buildSmartItemClassSystemPrompt(labelOptions),
-		UserText:       buildSmartItemClassUserText(text, len(prepared)),
-		Images:         chatImages,
-		Temperature:    0.1,
-		MaxTokens:      2048,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	jsonText, err := extractSmartJSONObject(content)
-	if err != nil {
-		return nil, err
-	}
-	var raw smartParseRawResponse
-	if err := json.Unmarshal([]byte(jsonText), &raw); err != nil {
-		return nil, apperr.LLMResponseInvalid
-	}
-
+func normalizeSmartFields(raw smartRawFields, labelSet map[int64]struct{}) (SmartItemClassFields, []string) {
 	warnings := make([]string, 0)
 	for _, warning := range parseJSONStringSlice(raw.Warnings) {
 		warnings = appendSmartWarning(warnings, warning)
@@ -608,14 +616,137 @@ func (s *Service) ParseSmartItemClass(ctx context.Context, user *model.User, wor
 	if ignoredTag {
 		warnings = appendSmartWarning(warnings, "部分识别标签不存在，已忽略")
 	}
+	return fields, warnings
+}
 
-	sourceIndex, sourceIndexOK := parseJSONInt(raw.PreviewSourceIndex)
-	box := parseJSONFloatSlice(raw.PreviewBox)
-	preview, warnings := buildSmartPreview(prepared, int(sourceIndex), sourceIndexOK, box, warnings)
+func (s *Service) parseSmartFramesSingle(
+	ctx context.Context,
+	setting *model.LLMSetting,
+	apiKey string,
+	labelOptions []smartLabelOption,
+	labelSet map[int64]struct{},
+	text string,
+	prepared []preparedSmartImage,
+) (*SmartItemClassParseResult, error) {
+	budgets := resolveLLMTokenBudgets(setting)
+	_, detailChars := smartDetailCharLimits(budgets)
+	systemPrompt := buildSmartItemClassSystemPrompt(labelOptions)
+	userText := buildSmartItemClassUserText(text, len(prepared))
+	if estimateSmartTokens(systemPrompt)+estimateSmartTokens(userText)+len(prepared)*3000 > budgets.MaxInputTokens {
+		return nil, apperr.SmartItemClassContextTooSmall
+	}
+	chatImages := make([]llmChatImage, 0, len(prepared))
+	for _, image := range prepared {
+		chatImages = append(chatImages, llmChatImage{Mime: image.Mime, Data: image.Data})
+	}
+	options := llmChatRequestOptions{
+		BaseURL:        setting.BaseURL,
+		APIKey:         apiKey,
+		Model:          setting.Model,
+		TimeoutSeconds: setting.TimeoutSeconds,
+		SystemPrompt:   systemPrompt,
+		UserText:       userText,
+		Images:         chatImages,
+		Temperature:    0.1,
+		MaxTokens:      budgets.SingleMaxTokens,
+	}
+	parseResult := func(content string) (*SmartItemClassParseResult, error) {
+		jsonText, err := extractSmartJSONObject(content)
+		if err != nil {
+			return nil, err
+		}
+		var raw smartParseRawResponse
+		if err := json.Unmarshal([]byte(jsonText), &raw); err != nil {
+			return nil, apperr.LLMResponseInvalid
+		}
+		fields, warnings := normalizeSmartFields(raw.smartRawFields, labelSet)
+		sourceIndex, sourceIndexOK := parseJSONInt(raw.PreviewSourceIndex)
+		box := parseJSONFloatSlice(raw.PreviewBox)
+		preview, warnings := buildSmartPreview(prepared, int(sourceIndex), sourceIndexOK, box, warnings)
+		return &SmartItemClassParseResult{
+			Class:    fields,
+			Preview:  preview,
+			Warnings: warnings,
+		}, nil
+	}
 
-	return &SmartItemClassParseResult{
-		Class:    fields,
-		Preview:  preview,
-		Warnings: warnings,
-	}, nil
+	result, err := s.chatCompletionSmartRetryResult(ctx, options)
+	if err != nil {
+		return nil, err
+	}
+	parsed, parseErr := parseResult(result.Content)
+	if parseErr == nil && result.FinishReason != "length" {
+		return parsed, nil
+	}
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if parseErr == nil {
+		parseErr = apperr.LLMResponseInvalid
+	}
+	s.logSmartParseWarning("single", parseErr, result.FinishReason, result.Content, "max_tokens", budgets.SingleMaxTokens)
+	retryOptions := options
+	retryOptions.UserText = fmt.Sprintf("%s\n\n注意：上次输出不完整或不是合法 JSON。请只输出一个完整合法的 JSON 对象，不要输出任何额外文字，detail_md 控制在 %d 字以内，确保所有引号和括号闭合。", userText, detailChars)
+	retryResult, retryErr := s.chatCompletionSmartRetryResult(ctx, retryOptions)
+	if retryErr != nil {
+		return nil, retryErr
+	}
+	parsed, parseErr = parseResult(retryResult.Content)
+	if parseErr != nil {
+		s.logSmartParseWarning("single_retry", parseErr, retryResult.FinishReason, retryResult.Content, "max_tokens", budgets.SingleMaxTokens)
+		return nil, parseErr
+	}
+	return parsed, nil
+}
+
+// ParseSmartItemClass 同步解析普通图片或纯文本；长截图需使用异步任务。
+func (s *Service) ParseSmartItemClass(ctx context.Context, user *model.User, workspaceID int64, in SmartItemClassParseInput) (*SmartItemClassParseResult, error) {
+	if _, err := s.requireWorkspaceAccess(ctx, user, workspaceID, true); err != nil {
+		return nil, err
+	}
+	text := strings.TrimSpace(in.Text)
+	if utf8.RuneCountInString(text) > maxSmartItemClassTextLength {
+		return nil, apperr.SmartItemClassTextTooLong
+	}
+	if len(in.Images) > maxSmartItemClassImages {
+		return nil, apperr.SmartItemClassImageTooMany
+	}
+	if text == "" && len(in.Images) == 0 {
+		return nil, apperr.SmartItemClassInputInvalid
+	}
+
+	prepared := make([]preparedSmartImage, 0, len(in.Images))
+	for _, image := range in.Images {
+		if len(image.Data) == 0 {
+			return nil, apperr.SmartItemClassImageTypeInvalid
+		}
+		if len(image.Data) > maxSmartItemClassImageBytes {
+			return nil, apperr.SmartItemClassImageTooLarge
+		}
+		mimeType, _, ok := imageicon.Detect(image.Data)
+		if !ok {
+			return nil, apperr.SmartItemClassImageTypeInvalid
+		}
+		cfg, err := imageicon.DecodeConfig(image.Data)
+		if err != nil || cfg.Width <= 0 || cfg.Height <= 0 {
+			return nil, apperr.SmartItemClassImageTypeInvalid
+		}
+		if _, err := validateSmartImageDimensions(cfg.Width, cfg.Height, false); err != nil {
+			return nil, err
+		}
+		prepared = append(prepared, preparedSmartImage{Mime: mimeType, Data: image.Data})
+	}
+
+	setting, apiKey, err := s.activeLLMSetting(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(prepared) > 0 && !setting.VisionEnabled {
+		return nil, apperr.LLMVisionNotSupported
+	}
+	labelOptions, labelSet, err := s.workspaceLabelOptions(ctx, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	return s.parseSmartFramesSingle(ctx, setting, apiKey, labelOptions, labelSet, text, prepared)
 }
