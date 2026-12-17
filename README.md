@@ -210,3 +210,7 @@ npm run build:app
 - [接口文档](docs/openapi.yaml)
 - [移动端说明](docs/mobile.md)
 - [业务错误码](docs/api-errors.md)
+
+## 开源协议
+
+本项目采用 [Apache License 2.0](LICENSE) 开源，版权归属见 [NOTICE](NOTICE)。
